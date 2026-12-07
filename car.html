@@ -1,0 +1,1685 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seedra Ground · Planting simulation · Seedra</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700;800&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+
+/* Layout: field-ops console. 3D viewport with rover HUD on the left, mission rail on the right, spec sheet below. */
+:root{
+  --bg:#F3F3EF; --panel:#FFFFFF; --line:#DCDDD6; --fg:#121412; --muted:#5E635C;
+  --accent:#8CC63F; --accent-text:#3F6A0E; --accent-soft:#EEF5E3; --grow:#3F7D31; --warn:#C9472B; --info:#3D6FB5;
+  --hud-bg:rgba(12,14,12,.78); --hud-fg:#EEF2EA; --hud-muted:#A3AAA0; --hud-line:rgba(255,255,255,.13);
+  --f-display:'Red Hat Display',system-ui,sans-serif;
+  --f-body:'Red Hat Text',system-ui,-apple-system,sans-serif;
+  --f-mono:'Red Hat Mono',ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--f-body)}
+.wrap{max-width:1280px;margin:0 auto;padding-inline:20px;padding-block:24px 48px;display:grid;gap:22px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px}
+.top > div{min-width:0;max-width:70ch}
+.eyebrow{margin:0 0 4px;font:500 11.5px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{margin:0;font:700 clamp(32px,4.4vw,52px)/1.02 var(--f-display);letter-spacing:-.025em;text-wrap:balance}
+.lede{margin:10px 0 0;color:var(--muted)}
+.lede b{color:var(--accent-text);font-weight:600}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:3px;background:var(--panel)}
+.tab{font:600 14px var(--f-body);color:var(--muted);background:none;border:0;border-radius:6px;padding:8px 14px;cursor:pointer}
+.tab.on{background:var(--fg);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+@media (max-width:920px){.stage{grid-template-columns:minmax(0,1fr)}}
+.viewport{position:relative;height:clamp(420px,72vh,760px);max-width:100%;border-radius:6px;overflow:hidden;background:#cfdde6;border:1px solid var(--line)}
+.viewport canvas{display:block;width:100%;height:100%;touch-action:none}
+#labels{position:absolute;inset:0;pointer-events:none}
+.lbl{position:absolute;left:0;top:0;font:500 11px/1.2 var(--f-mono);padding:4px 7px;border-radius:4px;background:var(--panel);border:1px solid var(--line);color:var(--fg);white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.lbl.new{border-color:var(--accent);color:var(--accent-text)}
+.lbl i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:var(--muted);vertical-align:0}
+.lbl.new i{background:var(--accent)}
+
+.hud{position:absolute;left:10px;top:10px;max-width:calc(100% - 20px);width:300px;background:var(--hud-bg);color:var(--hud-fg);border-radius:8px;padding:10px 12px;font:12px/1.35 var(--f-mono);display:grid;gap:8px;backdrop-filter:blur(3px)}
+.hud-status{display:flex;align-items:center;gap:8px;font-weight:500}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--hud-muted)}
+.dot[data-s="seed"]{background:#F0A43A}.dot[data-s="move"]{background:#7FB2F0}.dot[data-s="rtl"]{background:#F06A4C}.dot[data-s="pad"]{background:#E9D25A}.dot[data-s="done"]{background:#7CC768}
+.hud-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;font-variant-numeric:tabular-nums}
+.hud-grid span{display:block;color:var(--hud-muted);font-size:10px;letter-spacing:.06em}
+.hud-grid b{font-weight:500;font-size:13px}
+.hud-grid b.warn{color:#F6A27A}
+.hud-foot{color:var(--hud-muted);border-top:1px solid var(--hud-line);padding-top:7px}
+.vbar{position:absolute;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.vbar > *{pointer-events:auto}
+.vbar.bl{left:10px;bottom:10px}
+.vbar.tr{right:10px;top:10px;justify-content:flex-end;max-width:calc(100% - 330px)}
+.vseg{display:inline-flex;background:var(--hud-bg);border-radius:7px;overflow:hidden;backdrop-filter:blur(3px)}
+.vseg button{font:500 12px var(--f-mono);color:var(--hud-muted);background:none;border:0;padding:7px 10px;cursor:pointer}
+.vseg button.on{color:#0E1406;background:#8CC63F}
+.vseg button:disabled{opacity:.5;cursor:not-allowed}
+.legend-v{position:absolute;right:10px;bottom:58px;background:var(--hud-bg);color:var(--hud-fg);border-radius:7px;padding:8px 10px;font:11px/1.6 var(--f-mono);display:grid;gap:1px}
+.legend-v span{display:flex;align-items:center;gap:7px}
+.legend-v i{width:11px;height:11px;border-radius:2px;flex:none}
+.hint{position:absolute;left:12px;bottom:10px;margin:0;font:12px var(--f-mono);color:#33402F;background:rgba(255,255,255,.6);padding:3px 8px;border-radius:5px}
+@media (max-width:700px){
+  .hud{width:auto;right:10px;font-size:11px;padding:8px 10px;gap:6px}
+  .vbar.tr{top:auto;bottom:52px;left:10px;right:auto;max-width:calc(100% - 20px);justify-content:flex-start}
+  .legend-v{bottom:96px}
+}
+
+.rail{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;display:grid;gap:16px;min-width:0}
+.rail h2{margin:0;font:700 17px var(--f-display);letter-spacing:.01em}
+.rail h3{margin:0;font:500 10.5px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.group{display:grid;gap:12px}
+.sub{display:grid;gap:9px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{font:600 14px var(--f-body);border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:8px 14px;cursor:pointer}
+.btn.primary{background:#121412;border-color:#121412;color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.wide{width:100%}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{font:500 13px var(--f-mono);border:0;background:var(--bg);color:var(--muted);padding:7px 10px;cursor:pointer}
+.seg button.on{background:var(--fg);color:#fff}
+.ctl{display:grid;gap:3px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
+.ctl output{font:500 13px var(--f-mono);color:var(--fg);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=range]:disabled{opacity:.4}
+.small{margin:0;font-size:12.5px;color:var(--muted)}
+.check{display:flex;align-items:flex-start;gap:9px;font-size:14px;cursor:pointer}
+.check input{accent-color:var(--accent);width:16px;height:16px;margin-top:2px;flex:none}
+.check small{display:block;color:var(--muted);font-size:12px}
+.legend{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:8px}
+.sw{width:12px;height:12px;border-radius:3px;background:var(--accent)}
+.sw.k{background:#3A3D40}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:0}
+.stats div{min-width:0}
+.stats dt{font:500 10.5px var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.stats dd{margin:2px 0 0;font:600 18px var(--f-display);font-variant-numeric:tabular-nums}
+hr{border:0;border-top:1px solid var(--line);margin:0}
+.report{border:1px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:12px;display:grid;gap:8px}
+.report h3{color:var(--accent-text)}
+.report table{min-width:0;font-size:13px}
+.report td{padding:4px 0;border:0}
+.report td:last-child{text-align:right;font:500 13px var(--f-mono);font-variant-numeric:tabular-nums}
+
+.sheet{display:grid;gap:12px}
+.sheet h2{margin:0;font:700 22px var(--f-display)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+.tablewrap table{min-width:680px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.tablewrap tr:last-child td{border-bottom:0}
+.tag{display:inline-block;font:500 11px var(--f-mono);padding:2px 7px;border-radius:4px;background:var(--accent-soft);color:var(--accent-text);white-space:nowrap}
+.tag.k{background:var(--bg);color:var(--muted)}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 22px;margin:0;padding:0;list-style:none}
+.how li{min-width:0;font-size:14px;color:var(--muted)}
+.how b{display:block;color:var(--fg);font-weight:600;margin-bottom:2px}
+.notes{font-size:13px;color:var(--muted);max-width:90ch;margin:0}
+.vbar.keep{right:10px;bottom:10px;z-index:3}
+.viewport::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,.3) 100%)}
+.viewport > div,.viewport > p{z-index:2}
+.viewport.clean .hud,.viewport.clean .vbar:not(.keep),.viewport.clean .legend-v,.viewport.clean #labels,.viewport.clean .hint{display:none!important}
+.viewport.clean .keep{opacity:.35}.viewport.clean .keep:hover,.viewport.clean .keep:focus-within{opacity:1}
+
+.sitebar{background:#0E100E;color:#E9ECE6;position:sticky;top:0;z-index:30}
+.sitebar .in{max-width:1280px;margin:0 auto;padding:0 20px;height:60px;display:flex;align-items:center;gap:28px}
+.sitebar .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;font:800 19px/1 var(--f-display);letter-spacing:.08em}
+.sitebar .brand svg{width:30px;height:30px;color:#fff}
+.sitebar nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.sitebar nav a{flex:none;color:#AEB4AB;text-decoration:none;font:500 14px var(--f-body);padding:8px 12px;border-radius:6px}
+.sitebar nav a:hover{color:#fff}
+.sitebar nav a[aria-current]{color:#fff;box-shadow:inset 0 -2px 0 var(--accent);border-radius:0}
+.sitebar .cta{flex:none;background:var(--accent);color:#0E1406;text-decoration:none;font:600 14px var(--f-body);padding:9px 16px;border-radius:6px}
+@media (max-width:760px){.sitebar .cta{display:none}.sitebar .in{gap:12px}}
+@media (max-width:560px){.sitebar .brand{font-size:0;gap:0}.sitebar nav a{padding:8px 7px;font-size:13.5px}.sitebar nav a[href$="#service"]{display:none}}
+</style>
+</head>
+<body>
+<header class="sitebar"><div class="in">
+  <a class="brand" href="index.html" aria-label="Seedra home"><svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-18 50 50)"><g fill="#8CC63F" fill-rule="evenodd"><path id="lf" d="M50 40C37 33 33 15 50 2C67 15 63 33 50 40ZM50 16.5a8.5 8.5 0 1 0 .01 0Z"/><use href="#lf" transform="rotate(90 50 50)"/><use href="#lf" transform="rotate(180 50 50)"/><use href="#lf" transform="rotate(270 50 50)"/></g><g fill="currentColor"><path d="M50 25V75M25 50H75" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><rect x="40" y="40" width="20" height="20" rx="6" transform="rotate(45 50 50)"/><circle cx="50" cy="25" r="5.5"/><circle cx="75" cy="50" r="5.5"/><circle cx="50" cy="75" r="5.5"/><circle cx="25" cy="50" r="5.5"/></g></g>
+</svg>SEEDRA</a>
+  <nav aria-label="Site"><a href="index.html">Company</a><a href="drone.html">Seedra Air</a><a href="car.html" aria-current=page>Seedra Ground</a><a href="index.html#service">Pricing</a></nav>
+  <a class="cta" href="index.html#contact">Book a field demo</a>
+</div></header>
+
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="eyebrow">Interactive simulation · Seedra Ground</p>
+      <h1>Seedra Ground</h1>
+      <p class="lede">A greenhouse planting robot built on the TurtleBot3 Burger platform. We keep its motors, LiDAR, Raspberry Pi and OpenCR board, and add a <b>3D-printed car body</b>, a <b>seed hopper</b>, a <b>seed-plate meter</b> with an <b>IR seed counter</b>, a <b>furrow opener</b> and a <b>press wheel</b>. It plants single seeds in straight rows and replaces any seed it misses. Rented by the month to greenhouse growers, with setup and support.</p>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab on" id="tab-model" role="tab" aria-selected="true">3D model</button>
+      <button class="tab" id="tab-sim" role="tab" aria-selected="false">Planting mission</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="viewport" id="vp">
+      <canvas id="c" aria-label="3D view of the seed-planter car"></canvas>
+      <div id="labels"></div>
+
+      <div class="hud" id="hud" hidden>
+        <div class="hud-status"><span class="dot" id="h-dot"></span><span id="h-status">Ready at the bed</span></div>
+        <div class="hud-grid">
+          <div><span>SPEED</span><b id="h-spd">0.00 m/s</b></div>
+          <div><span>BATTERY</span><b id="h-bat">100%</b></div>
+          <div><span>HOPPER</span><b id="h-hop">300 seeds</b></div>
+          <div><span>SEED PLATE</span><b id="h-rpm">0 rpm</b></div>
+          <div><span>OPENER</span><b id="h-open">Up</b></div>
+          <div><span>LIDAR</span><b id="h-lid">–</b></div>
+        </div>
+        <div class="hud-foot" id="h-foot">Row 1 of 4 · 0.00 m · 0 seeds counted</div>
+      </div>
+
+      <div class="vbar tr">
+        <div class="vseg" id="ov" aria-label="Map overlay" hidden>
+          <button data-o="none" class="on">Bed</button><button data-o="rx">Rx map</button><button data-o="sp">Spacing</button>
+        </div>
+        <div class="vseg" id="light" aria-label="Time of day">
+          <button data-l="day" class="on">Midday</button><button data-l="eve">Evening</button>
+        </div>
+        <div class="vseg"><button id="lidar" class="on" aria-pressed="true">LiDAR</button><button id="snd" aria-pressed="false">Sound off</button></div>
+      </div>
+      <div class="vbar bl" id="bar-cam" hidden>
+        <div class="vseg" id="cam" aria-label="Camera">
+          <button data-c="orbit" class="on">Orbit</button><button data-c="chase">Chase</button><button data-c="seeder">Seeder</button><button data-c="top">Top</button><button data-c="film">Film</button>
+        </div>
+      </div>
+      <div class="legend-v" id="lg-sp" hidden>
+        <span><i style="background:#4FA04A"></i>Good spacing</span>
+        <span><i style="background:#3C6ED2"></i>Double (too close)</span>
+        <span><i style="background:#CD3C2D"></i>Gap (missed seed)</span>
+      </div>
+      <div class="legend-v" id="lg-rx" hidden>
+        <span><i style="background:#46965A"></i>Rich soil · seeds 20% closer</span>
+        <span><i style="background:#E7C350"></i>Normal spacing</span>
+        <span><i style="background:#D65C34"></i>Poor soil · seeds 25% wider</span>
+      </div>
+      <div class="vbar keep"><div class="vseg"><button id="clean" aria-pressed="false">Clean view</button></div></div>
+      <p class="hint" id="hint">Drag to rotate · scroll or pinch to zoom</p>
+    </div>
+
+    <aside class="rail">
+      <section id="panel-model" class="group">
+        <h2>Model view</h2>
+        <label class="check"><input type="checkbox" id="opt-labels" checked> Show part labels</label>
+        <label class="check"><input type="checkbox" id="opt-explode"> Exploded view</label>
+        <label class="check"><input type="checkbox" id="opt-highlight"> Highlight added parts</label>
+        <label class="check"><input type="checkbox" id="opt-stock"> Show the plain TurtleBot</label>
+        <label class="check"><input type="checkbox" id="opt-run" checked> Run the seeder</label>
+        <div class="ctl">
+          <label for="fill">Seeds in hopper <output id="o-fill">220 seeds</output></label>
+          <input type="range" id="fill" min="0" max="300" step="10" value="220">
+        </div>
+        <hr>
+        <div class="legend">
+          <span><i class="sw"></i>Added for planting</span>
+          <span><i class="sw k"></i>TurtleBot3 Burger (kept)</span>
+        </div>
+        <p class="small">Seeds drop from the hopper into a turning seed plate that picks up one seed per hole. Each seed falls down a clear tube past an IR counter into the slot cut by the furrow opener. The press wheel then closes the soil over it.</p>
+      </section>
+
+      <section id="panel-sim" class="group" hidden>
+        <h2>Plant a greenhouse bed</h2>
+        <div class="row">
+          <button class="btn primary" id="play">Start</button>
+          <button class="btn" id="reset">Reset</button>
+          <div class="seg" id="mult" aria-label="Simulation speed">
+            <button data-m="1">1×</button><button data-m="3" class="on">3×</button><button data-m="10">10×</button><button data-m="30">30×</button>
+          </div>
+        </div>
+
+        <div class="sub">
+          <h3>Planting plan</h3>
+          <div class="ctl">
+            <label for="speed">Drive speed <output id="o-speed">0.12 m/s</output></label>
+            <input type="range" id="speed" min="0.05" max="0.22" step="0.01" value="0.12">
+          </div>
+          <div class="ctl">
+            <label for="sp">Seed spacing <output id="o-sp">5 cm</output></label>
+            <input type="range" id="sp" min="3" max="10" step="0.5" value="5">
+          </div>
+          <div class="ctl">
+            <label for="rs">Row spacing <output id="o-rs">25 cm</output></label>
+            <input type="range" id="rs" min="20" max="35" step="1" value="25">
+          </div>
+          <p class="small" id="plan-line">4 rows × 2.5 m · about 200 seeds</p>
+        </div>
+
+        <div class="sub">
+          <h3>Smart features</h3>
+          <label class="check"><input type="checkbox" id="opt-sync" checked><span>Odometry-synced meter<small>The seed plate turns with the wheels, so spacing holds while the car speeds up or slows down</small></span></label>
+          <label class="check"><input type="checkbox" id="opt-mon" checked><span>Seed monitor<small>The IR counter spots a missed seed and drops a replacement</small></span></label>
+          <label class="check"><input type="checkbox" id="opt-vr" checked><span>Variable-rate spacing<small>Closer seeds on rich soil, wider on poor soil</small></span></label>
+        </div>
+        <p class="small">Row spacing locks during a mission. Reset to change it. Speed, seed spacing and smart features change live.</p>
+        <hr>
+        <dl class="stats">
+          <div><dt>Seeds planted</dt><dd id="st-seeds">0</dd></div>
+          <div><dt>Rows done</dt><dd id="st-rows">0 / 4</dd></div>
+          <div><dt>Missed seeds</dt><dd id="st-miss">–</dd></div>
+          <div><dt>Doubles</dt><dd id="st-mult">–</dd></div>
+          <div><dt>Good spacing</dt><dd id="st-qf">–</dd></div>
+          <div><dt>Spacing CV</dt><dd id="st-cv">–</dd></div>
+          <div><dt>Mission time</dt><dd id="st-time">0:00</dd></div>
+          <div><dt>Work rate</dt><dd id="st-rate">–</dd></div>
+        </dl>
+        <section class="report" id="report" hidden>
+          <h3>Mission report</h3>
+          <table><tbody id="report-body"></tbody></table>
+        </section>
+        <button class="btn wide" id="grow" disabled>Fast-forward 3 weeks</button>
+        <p class="small" id="grow-note" hidden>Gaps in the rows are missed seeds. Close pairs are doubles. Switch on the Spacing overlay to compare.</p>
+      </section>
+    </aside>
+  </main>
+
+  <section class="sheet">
+    <h2>What we keep and what we add</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Part</th><th>Status</th><th>What it does</th><th>Build note</th></tr></thead>
+        <tbody>
+          <tr><td>Dynamixel XL430 motors ×2 and wheels</td><td><span class="tag k">Kept</span></td><td>Drive and steer the car. Their encoders measure distance, which the seed meter uses.</td><td>From the TurtleBot kit.</td></tr>
+          <tr><td>360° LiDAR (LDS)</td><td><span class="tag k">Kept</span></td><td>Finds the greenhouse posts and bed ends so the car stays in its rows and stops before obstacles.</td><td>Moved up onto the mast so the hopper doesn't block it.</td></tr>
+          <tr><td>Raspberry Pi 4 and OpenCR board</td><td><span class="tag k">Kept</span></td><td>The Pi plans the rows. The OpenCR drives the motors and the two seeder servos.</td><td>From the TurtleBot kit.</td></tr>
+          <tr><td>LiPo battery 11.1 V 1800 mAh</td><td><span class="tag k">Kept</span></td><td>Powers everything, about 2.5 hours of driving.</td><td>From the TurtleBot kit.</td></tr>
+          <tr><td>Car body, fenders and LiDAR mast</td><td><span class="tag">Added</span></td><td>Protects the electronics from soil and water and holds the hopper and LiDAR.</td><td>PLA or PETG, prints in 4 parts.</td></tr>
+          <tr><td>Front swivel casters and tyre sleeves</td><td><span class="tag">Added</span></td><td>Replace the ball caster, which digs into soft soil. Lug sleeves give grip.</td><td>Two small furniture casters. Sleeves in TPU.</td></tr>
+          <tr><td>Seed hopper</td><td><span class="tag">Added</span></td><td>Holds about 300 soybean-size seeds.</td><td>Clear PETG or a cut bottle.</td></tr>
+          <tr><td>Seed-plate meter</td><td><span class="tag">Added</span></td><td>A 12-hole plate turned by a continuous servo picks up one seed per hole.</td><td>Print the plate flat. Hole size matched to the seed.</td></tr>
+          <tr><td>Seed tube with IR counter</td><td><span class="tag">Added</span></td><td>Guides each seed to the soil. The IR beam counts every seed that falls.</td><td>Clear tube plus an IR break-beam sensor.</td></tr>
+          <tr><td>Furrow opener, lift servo and press wheel</td><td><span class="tag">Added</span></td><td>Cuts a 2 cm slot, then closes it over the seed. The servo lifts the unit for turns.</td><td>Printed shoe and wheel.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h2>How the mission simulation works</h2>
+    <ul class="how">
+      <li><b>Row driving</b>The car drives each row, stops, turns in place, shifts over one row and turns back, like a real TurtleBot. The opener lifts during turns.</li>
+      <li><b>Seed spacing</b>Faster driving or closer spacing makes the plate turn faster. It then misses more holes and sometimes drops two seeds together.</li>
+      <li><b>Odometry sync</b>Soft and lumpy soil makes the car speed up and slow down by up to 20%. With sync off, the plate turns on a timer, so seeds bunch up where the car slows and spread out where it speeds up.</li>
+      <li><b>Quality scores</b>Missed seeds, doubles and spacing CV follow the standard way precision planters are tested (ISO 7256).</li>
+    </ul>
+    <p class="notes">Assumptions: 3.2 × 1.1 m greenhouse bed with 2.5 m planted rows, soybean-size seeds, 300-seed hopper, TurtleBot3 Burger top speed 0.22 m/s, 10 s refill stop. Miss and double rates are modelled estimates, not measured data. A physical build and greenhouse trial are planned for February–March 2027.</p>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Sky.js"></script>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V3 = THREE.Vector3;
+const lin = hex => new THREE.Color(hex).convertSRGBToLinear();
+const clamp = THREE.MathUtils.clamp;
+const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+
+// ---------- constants (metres, seconds) ----------
+const BED = {hx:1.6, hz:0.55, y:0.12};
+const SEED_HALF = 1.25, ROW_END = 1.36, ROWS_W = 0.8;
+const OB = 0.135, PB = 0.18;              // opener and press-wheel distance behind the axle
+const ACC = 0.3, WACC = 2.0, WMAX = 1.0, SHIFT_V = 0.1;
+const HOLES = 12, HOP_CAP = 300, REFILL_T = 10;
+const ACCENT = 0x8CC63F, STOCK = 0xE2E3DE;
+const PPM = 300;
+const P = {speed:0.12, sp:5, rs:25, mult:3, sync:true, mon:true, vr:true, fill:220, run:true};
+
+// ---------- renderer / scene ----------
+const vp = $('vp'), canvas = $('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.62;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xC9D2D6, 60, 2900);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.005, 9000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.minDistance = 0.18;
+controls.maxDistance = 30;
+
+const sky = new THREE.Sky(); sky.scale.setScalar(8000); scene.add(sky);
+const envScene = new THREE.Scene(); const envSky = new THREE.Sky(); envSky.scale.setScalar(1000); envScene.add(envSky);
+const pmrem = new THREE.PMREMGenerator(renderer);
+let envRT = null;
+const sunDir = new V3();
+const hemi = new THREE.HemisphereLight(0xDCE8FF, 0x6B5A3E, 0.55); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xFFF4E2, 2.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0002;
+sun.shadow.normalBias = 0.003;
+sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 80;
+scene.add(sun, sun.target);
+let shadowSize = 0;
+function shadowFocus(c, size){
+  sun.target.position.copy(c);
+  sun.position.copy(c).addScaledVector(sunDir, 30);
+  if (Math.abs(size - shadowSize) > size * 0.15){
+    const cam = sun.shadow.camera; cam.left = cam.bottom = -size; cam.right = cam.top = size; cam.updateProjectionMatrix(); shadowSize = size;
+  }
+}
+
+// ---------- texture helpers ----------
+function canvasTex(w, h, draw, opts){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (!opts || opts.color !== false) t.encoding = THREE.sRGBEncoding;
+  if (opts && opts.repeat){ t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(opts.repeat[0], opts.repeat[1]); }
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+function speckle(x, w, h, base, specks, density){
+  x.fillStyle = base; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 40; i++){
+    const px = Math.random() * w, py = Math.random() * h, r = w * (0.05 + Math.random() * 0.15);
+    const g = x.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, specks[i % specks.length]); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < w * h * density; i++){
+    x.fillStyle = specks[i % specks.length];
+    x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2);
+  }
+}
+
+// ---------- shared landscape kit: noise, detail texturing, trees, ranges ----------
+const hash2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+function vnoise(x, y){
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm2(x, y, oct){ let s = 0, a = 0.5, n = 0; for (let i = 0; i < (oct || 5); i++){ s += a * vnoise(x, y); n += a; x = x * 2.03 + 17.1; y = y * 2.03 + 9.7; a *= 0.5; } return s / n; }
+let seedR = 1234567;
+const rnd = () => { seedR = (seedR * 16807) % 2147483647; return (seedR - 1) / 2147483646; };
+
+// multiply a fine, world-scale detail texture over a coarse colour map
+const whiteTex = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat); t.needsUpdate = true; return t; })();
+function addDetail(mat, tex, repeat, amount){
+  if (!mat.map) mat.map = whiteTex;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.detailMap = {value: tex}; sh.uniforms.detailRep = {value: new THREE.Vector2(repeat[0], repeat[1])}; sh.uniforms.detailAmt = {value: amount};
+    sh.fragmentShader = 'uniform sampler2D detailMap; uniform vec2 detailRep; uniform float detailAmt;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n  vec3 dtl = texture2D(detailMap, vUv * detailRep).rgb;\n  diffuseColor.rgb *= mix(vec3(1.0), dtl * 2.0, detailAmt);');
+  };
+  mat.customProgramCacheKey = () => 'detail' + repeat.join('x') + amount;
+  return mat;
+}
+// neutral grey detail with grit, pebbles and straw flecks (centred on 0.5)
+function detailTex(size, flecks){
+  return canvasTex(size, size, (x, w, h) => {
+    const img = x.createImageData(w, h), d = img.data;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++){
+      const n = fbm2(i / w * 8, j / h * 8, 4), g = 0.5 + (n - 0.5) * 0.35 + (Math.random() - 0.5) * 0.16;
+      const k = (j * w + i) * 4; d[k] = d[k + 1] = d[k + 2] = Math.max(0, Math.min(255, g * 255)); d[k + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    for (let i = 0; i < w * h * 0.004; i++){
+      const r = 0.6 + Math.random() * 1.8, px = Math.random() * w, py = Math.random() * h;
+      x.fillStyle = Math.random() < .5 ? 'rgba(40,40,40,.45)' : 'rgba(200,200,200,.45)'; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+    }
+    if (flecks) for (let i = 0; i < w * h * flecks; i++){
+      const px = Math.random() * w, py = Math.random() * h, a = Math.random() * Math.PI, l = 3 + Math.random() * 9;
+      x.strokeStyle = Math.random() < .7 ? 'rgba(235,225,200,.55)' : 'rgba(70,60,45,.4)'; x.lineWidth = 0.8 + Math.random();
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke();
+    }
+  }, {color:false});
+}
+
+// leaf-cluster foliage painted with a soft key light from upper left
+function paintLeaves(x, inside, bounds, n, pal, leaf){
+  const [x0, y0, x1, y1] = bounds;
+  for (let q = 0; q < n; q++){
+    const px = x0 + Math.random() * (x1 - x0), py = y0 + Math.random() * (y1 - y0);
+    const f = inside(px, py); if (f <= 0) continue;
+    if (Math.random() > f) continue;
+    const lit = (1 - (px - x0) / (x1 - x0)) * 0.35 + (1 - (py - y0) / (y1 - y0)) * 0.25 + (1 - f) * 0.15 + Math.random() * 0.45;
+    const c = lit > 0.62 ? pal[0] : lit > 0.42 ? pal[1] : lit > 0.25 ? pal[2] : pal[3];
+    x.fillStyle = Math.random() < 0.05 && pal[4] ? pal[4] : c;
+    x.beginPath(); x.ellipse(px, py, leaf * (0.6 + Math.random() * 0.7), leaf * (0.4 + Math.random() * 0.4), Math.random() * 3, 0, 7); x.fill();
+  }
+}
+// Bolle's poplar, the tall columnar windbreak tree that lines Uzbek fields and canals
+const poplarTex = () => canvasTex(160, 640, (x, w, h) => {
+  x.strokeStyle = '#5A5246'; x.lineCap = 'round'; x.lineWidth = 7; x.beginPath(); x.moveTo(w / 2, h); x.lineTo(w / 2 + 2, h * 0.1); x.stroke();
+  x.lineWidth = 2; for (let k = 0; k < 26; k++){ const y = h * (0.15 + k * 0.03); x.beginPath(); x.moveTo(w / 2, y); x.lineTo(w / 2 + (k % 2 ? 1 : -1) * (10 + Math.random() * 18), y - 30 - Math.random() * 20); x.stroke(); }
+  const inside = (px, py) => {
+    const t = (py - h * 0.03) / (h * 0.86); if (t < 0 || t > 1) return 0;
+    const half = w * 0.46 * Math.pow(Math.sin(Math.min(1, t * 1.05) * Math.PI * 0.5), 0.55) * (1 - Math.pow(Math.max(0, t - 0.82) / 0.18, 2) * 0.5) * (0.82 + 0.36 * vnoise(py * 0.04, 3.1));
+    const dx = Math.abs(px - w / 2) / half; return dx > 1 ? 0 : 1 - Math.pow(dx, 3);
+  };
+  paintLeaves(x, inside, [0, 0, w, h * 0.9], 42000, ['#93A66A', '#6A8446', '#4B6534', '#334827', '#B9C2A8'], 2.8);
+});
+// mulberry / elm, the round shade tree along roads and yards
+const roundTreeTex = () => canvasTex(320, 320, (x, w, h) => {
+  x.strokeStyle = '#4A3F33'; x.lineCap = 'round'; x.lineWidth = 12; x.beginPath(); x.moveTo(w / 2, h); x.lineTo(w / 2, h * 0.55); x.stroke();
+  x.lineWidth = 5; for (let k = 0; k < 6; k++){ x.beginPath(); x.moveTo(w / 2, h * (0.66 - k * 0.04)); x.lineTo(w / 2 + (k % 2 ? 1 : -1) * (40 + Math.random() * 50), h * (0.3 - k * 0.02)); x.stroke(); }
+  const blobs = []; for (let k = 0; k < 9; k++){ const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 70; blobs.push([w / 2 + Math.cos(a) * r * 1.3, h * 0.38 + Math.sin(a) * r * 0.85, 44 + Math.random() * 30]); }
+  const inside = (px, py) => { let f = 0; blobs.forEach(([cx, cy, r]) => { const d = Math.hypot(px - cx, py - cy) / r; if (d < 1) f = Math.max(f, 1 - d * d); }); return f * (0.75 + 0.5 * vnoise(px * 0.05, py * 0.05)); };
+  paintLeaves(x, inside, [0, 0, w, h * 0.85], 40000, ['#9FB66A', '#728F44', '#516E32', '#364E24'], 3.2);
+});
+function treeCards(tex, list, wd, ht){
+  if (!list.length) return null;
+  const m = new THREE.InstancedMesh(crossedCards(wd, ht, 3), new THREE.MeshLambertMaterial({map: tex, alphaTest: 0.5, color: 0xFFFFFF}), list.length);
+  m.customDepthMaterial = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.5});
+  const o = new THREE.Object3D(), col = new THREE.Color();
+  list.forEach(([x, z, s], i) => { o.position.set(x, -0.1, z); o.rotation.set(0, rnd() * 3, 0); o.scale.set(s * (0.85 + rnd() * 0.3), s * (0.85 + rnd() * 0.3), s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.setHSL(0, 0, 0.78 + rnd() * 0.22)); });
+  m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+}
+// layered ranges: hazy foothills all round, snow-capped peaks to the north-east (Chatkal / western Tian Shan)
+function ranges(scale){
+  const peak = a => { const d = Math.atan2(Math.sin(a - 5.2), Math.cos(a - 5.2)); return Math.exp(-d * d / 1.1); };
+  [[1.0, 0.035, 0.012, 0x7C7A6E, 0], [1.25, 0.075, 0.025, 0x6F7478, 1], [1.55, 0.13, 0.04, 0x76808A, 1]].forEach(([rf, hMax, hMin, color, snowy]) => {
+    const r = scale * rf, N = 720, ROWS = 10, pos = [], idx = [], cols = [], base = lin(color), snow = lin(0xF2F4F6), c = new THREE.Color();
+    for (let i = 0; i <= N; i++){
+      const a = i / N * Math.PI * 2, pk = peak(a);
+      const ridge = 1 - Math.abs(fbm2(a * 9 + rf * 10, rf * 3, 5) * 2 - 1);
+      const top = scale * (hMin * 0.4 + (hMin * 0.6 + (hMax - hMin) * pk) * (0.45 + 0.75 * ridge));
+      for (let q = 0; q <= ROWS; q++){
+        const f = q / ROWS, rr = r + scale * 0.18 * rf * Math.pow(f, 0.8);
+        const jag = q > 0 && q < ROWS ? (fbm2(a * 40, q * 0.7 + rf, 3) - 0.5) * 0.25 : 0;
+        const y = -4 + (top + 4) * Math.min(1, Math.sin(f * Math.PI / 2) * (1 + jag));
+        pos.push(Math.cos(a) * rr, y, Math.sin(a) * rr);
+        const shade = 0.75 + 0.45 * fbm2(a * 60, q * 0.9 + rf * 5, 3);
+        c.copy(base).multiplyScalar(shade * (0.8 + 0.25 * f));
+        const sLine = scale * (0.07 + 0.015 * vnoise(a * 30, 1));
+        if (snowy && y > sLine) c.lerp(snow, Math.min(1, (y - sLine) / (scale * 0.012)) * (0.65 + 0.35 * vnoise(a * 90, q)));
+        cols.push(c.r, c.g, c.b);
+      }
+      if (i < N) for (let q = 0; q < ROWS; q++){ const b = i * (ROWS + 1) + q, n = b + ROWS + 1; idx.push(b, b + 1, n, b + 1, n + 1, n); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({color: 0xFFFFFF, vertexColors: true, side: THREE.DoubleSide}));
+    m.userData.noLinearize = true; scene.add(m);
+  });
+}
+// regional patchwork: harvested wheat, cotton rows, ploughed land, lucerne, tracks and canals
+function patchworkTex(size, extent, keepOut){
+  const PX = size / extent, crops = [
+    {c:'#C7AE78', rows:'rgba(150,126,80,.5)', sp:2},  // wheat stubble
+    {c:'#B9A06B', rows:'rgba(130,108,70,.5)', sp:2},
+    {c:'#7C6C50', rows:'rgba(84,116,48,.9)', sp:3},   // young cotton
+    {c:'#7A6A50', rows:'rgba(96,126,56,.85)', sp:3},
+    {c:'#8A7259', rows:'rgba(104,84,64,.6)', sp:2},   // ploughed
+    {c:'#6E8840', rows:'rgba(90,118,54,.6)', sp:2},   // lucerne
+    {c:'#A99D7C', rows:null},                         // fallow
+    {c:'#C9C2AE', rows:null},                         // salt-crusted fallow
+  ];
+  const lines = [];
+  const t = canvasTex(size, size, (x, w, h) => {
+    x.fillStyle = '#A2946E'; x.fillRect(0, 0, w, h);
+    const cellsX = [], cellsZ = [];
+    for (let v = -extent / 2; v < extent / 2;){ cellsX.push(v); v += 120 + rnd() * 160; } cellsX.push(extent / 2);
+    for (let v = -extent / 2; v < extent / 2;){ cellsZ.push(v); v += 90 + rnd() * 140; } cellsZ.push(extent / 2);
+    for (let i = 0; i < cellsX.length - 1; i++) for (let j = 0; j < cellsZ.length - 1; j++){
+      const ax = cellsX[i], bx = cellsX[i + 1], az = cellsZ[j], bz = cellsZ[j + 1];
+      const splitX = rnd() < 0.4 ? ax + (bx - ax) * (0.35 + rnd() * 0.3) : null;
+      [[ax, splitX || bx], splitX ? [splitX, bx] : null].forEach(seg => {
+        if (!seg) return;
+        const cr = crops[Math.floor(rnd() * crops.length)], px0 = (seg[0] + extent / 2) * PX, px1 = (seg[1] + extent / 2) * PX, pz0 = (az + extent / 2) * PX, pz1 = (bz + extent / 2) * PX;
+        x.fillStyle = cr.c; x.fillRect(px0 + 1.5, pz0 + 1.5, px1 - px0 - 3, pz1 - pz0 - 3);
+        const g = x.createLinearGradient(px0, pz0, px1, pz1); const tone = rnd() < .5 ? '0,0,0' : '255,240,210';
+        g.addColorStop(0, `rgba(${tone},${(rnd() * 0.08).toFixed(3)})`); g.addColorStop(1, `rgba(${tone},0)`); x.fillStyle = g; x.fillRect(px0, pz0, px1 - px0, pz1 - pz0);
+        if (cr.rows){
+          x.strokeStyle = cr.rows; x.lineWidth = 0.9; const alongX = rnd() < 0.5;
+          if (alongX) for (let p = pz0 + 2; p < pz1 - 2; p += cr.sp){ x.beginPath(); x.moveTo(px0 + 2, p); x.lineTo(px1 - 2, p); x.stroke(); }
+          else for (let p = px0 + 2; p < px1 - 2; p += cr.sp){ x.beginPath(); x.moveTo(p, pz0 + 2); x.lineTo(p, pz1 - 2); x.stroke(); }
+        }
+      });
+      if (rnd() < 0.55) lines.push({x0: ax, x1: bx, z: az});
+      if (rnd() < 0.35) lines.push({z0: az, z1: bz, x: ax});
+    }
+    // field tracks and canals along the cell edges
+    x.lineCap = 'butt';
+    cellsX.forEach(v => { x.strokeStyle = 'rgba(196,184,150,.9)'; x.lineWidth = 2.2; x.beginPath(); x.moveTo((v + extent / 2) * PX, 0); x.lineTo((v + extent / 2) * PX, h); x.stroke(); });
+    cellsZ.forEach(v => { x.strokeStyle = rnd() < 0.4 ? 'rgba(70,84,70,.85)' : 'rgba(196,184,150,.9)'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, (v + extent / 2) * PX); x.lineTo(w, (v + extent / 2) * PX); x.stroke(); });
+    // dry, weedy ground around the working area
+    if (keepOut){
+      const [kx, kz, kw, kd] = keepOut;
+      x.fillStyle = '#9C8F68'; x.fillRect((kx - kw / 2 + extent / 2) * PX, (kz - kd / 2 + extent / 2) * PX, kw * PX, kd * PX);
+    }
+    const img = x.getImageData(0, 0, w, h), d = img.data;
+    for (let k = 0; k < d.length; k += 4){ const n = (Math.random() - 0.5) * 14; d[k] += n; d[k + 1] += n; d[k + 2] += n; }
+    x.putImageData(img, 0, 0);
+  });
+  t.userData = {lines};
+  return t;
+}
+
+// ---------- outdoor surroundings: a greenhouse cluster in Tashkent region ----------
+const EXT = 3000;
+const patch = patchworkTex(2048, EXT, [0, 0, 90, 70]);
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(EXT, EXT), addDetail(new THREE.MeshStandardMaterial({roughness:1, map: patch}), detailTex(256, 0.002), [EXT / 2, EXT / 2], 0.55));
+grass.rotation.x = -Math.PI / 2; grass.position.y = -0.01; grass.receiveShadow = true; scene.add(grass);
+// compacted service yard between the tunnels
+const yard = new THREE.Mesh(new THREE.PlaneGeometry(70, 50), addDetail(new THREE.MeshStandardMaterial({roughness:1,
+  map: canvasTex(512, 512, (x, w, h) => speckle(x, w, h, '#A79878', ['rgba(120,104,80,.3)', 'rgba(205,192,162,.35)', 'rgba(140,124,96,.3)'], 0.3), {repeat:[6, 4]})}), detailTex(256, 0.002), [35, 25], 0.6));
+yard.rotation.x = -Math.PI / 2; yard.position.y = -0.005; yard.receiveShadow = true; scene.add(yard);
+
+// ---------- card foliage: grass, trees ----------
+function crossedCards(wd, ht, n){
+  const pos = [], uv = [], nrm = [];
+  for (let k = 0; k < n; k++){
+    const a = k * Math.PI / n, cx = Math.cos(a), cz = Math.sin(a), hw = wd / 2;
+    const q = [[-hw, 0, 0, 0], [hw, 0, 1, 0], [hw, ht, 1, 1], [-hw, 0, 0, 0], [hw, ht, 1, 1], [-hw, ht, 0, 1]];
+    [q, q.slice().reverse()].forEach(tris => tris.forEach(([s, y, u, v]) => { pos.push(s * cx, y, s * cz); uv.push(u, v); nrm.push(0, 1, 0); }));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  return g;
+}
+const grassTex = canvasTex(128, 96, (x, w, h) => {
+  const cols = ['#7F7C4E', '#8E8758', '#63703A', '#9A9062', '#6E7C42', '#A79C6C'];
+  for (let k = 0; k < 100; k++){
+    const bx = 4 + Math.random() * (w - 8), lean = (Math.random() - .5) * 30, top = h * (0.05 + Math.random() * 0.55);
+    const g = x.createLinearGradient(0, h, 0, top); g.addColorStop(0, '#4A4528'); g.addColorStop(0.5, cols[k % cols.length]); g.addColorStop(1, k % 3 ? '#D2C48E' : '#A7AE6A');
+    x.strokeStyle = g; x.lineWidth = 1.1 + Math.random() * 1.6; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(bx, h); x.quadraticCurveTo(bx + lean * 0.2, (h + top) / 2, bx + lean, top); x.stroke();
+  }
+});
+function grassCards(pts, wd, ht){
+  const m = new THREE.InstancedMesh(crossedCards(wd, ht, 2), new THREE.MeshLambertMaterial({map: grassTex, alphaTest: 0.45, color: 0xFFFFFF}), pts.length);
+  const o = new THREE.Object3D(), col = new THREE.Color();
+  pts.forEach(([x, y, z], i) => { o.position.set(x, y, z); o.rotation.set(0, Math.random() * 3, 0); const s = 0.7 + Math.random() * 0.7; o.scale.set(s, s * (0.7 + Math.random() * 0.6), s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.setHSL(0, 0, 0.72 + Math.random() * 0.28)); });
+  m.receiveShadow = true; scene.add(m); return m;
+}
+(function trees(){
+  const pop = [], round = [];
+  const row = (x0, z0, x1, z1, gap, list, s0, s1) => { const L = Math.hypot(x1 - x0, z1 - z0); for (let d = 0; d < L; d += gap * (0.8 + rnd() * 0.4)){ const t = d / L; if (rnd() < 0.08) continue; list.push([x0 + (x1 - x0) * t + (rnd() - .5) * 0.6, z0 + (z1 - z0) * t + (rnd() - .5) * 0.6, s0 + rnd() * (s1 - s0)]); } };
+  row(-80, -30, 90, -30, 3.2, pop, 0.8, 1.1);
+  row(-80, 30, 90, 30, 3.4, pop, 0.8, 1.1);
+  row(36, -60, 36, 60, 3.4, pop, 0.75, 1.05);
+  row(-38, -26, -38, 26, 8, round, 0.8, 1.1);
+  (patch.userData.lines || []).forEach(L => {
+    if (L.z !== undefined && L.x0 !== undefined){ if (Math.abs(L.z) < 60 && Math.min(Math.abs(L.x0), Math.abs(L.x1)) < 80) return; if (Math.abs(L.z) > 1300) return; row(L.x0, L.z, L.x1, L.z, 5.5, pop, 0.7, 1.05); }
+    else if (L.x !== undefined){ if (Math.abs(L.x) < 80 && Math.min(Math.abs(L.z0), Math.abs(L.z1)) < 60) return; if (Math.abs(L.x) > 1300) return; row(L.x, L.z0, L.x, L.z1, 5.5, pop, 0.7, 1.05); }
+  });
+  treeCards(poplarTex(), pop, 4.2, 22);
+  treeCards(roundTreeTex(), round, 8, 8);
+})();
+ranges(1500);
+const clouds = [];
+(function makeClouds(){
+  const tex = canvasTex(256, 128, (x, w, h) => {
+    for (let k = 0; k < 60; k++){
+      const px = w * (0.12 + Math.random() * 0.76), py = h * (0.5 + (Math.random() - .5) * 0.3) - Math.max(0, 1 - Math.abs(px / w - 0.5) * 2.4) * h * 0.18, r = 10 + Math.random() * 30;
+      const g = x.createRadialGradient(px, py, 0, px, py, r);
+      g.addColorStop(0, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2);
+    }
+  });
+  for (let k = 0; k < 9; k++){
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, fog:false, depthWrite:false, transparent:true, opacity:.6}));
+    const a = Math.random() * Math.PI * 2, r = 900 + Math.random() * 900;
+    s.position.set(Math.cos(a) * r, 380 + Math.random() * 200, Math.sin(a) * r);
+    const sc = 300 + Math.random() * 300; s.scale.set(sc, sc * 0.35, 1);
+    scene.add(s); clouds.push(s);
+  }
+})();
+(function outdoorGrass(){
+  const pts = [];
+  for (let k = 0; k < 9000 && pts.length < 3500; k++){
+    const x = (Math.random() * 2 - 1) * 30, z = (Math.random() * 2 - 1) * 26;
+    if (Math.abs(x) < 9.5 && Math.abs(z) < 19) continue;
+    pts.push([x, -0.01, z]);
+  }
+  grassCards(pts, 0.38, 0.2);
+})();
+// neighbouring film tunnels of the same cluster
+(function tunnels(){
+  const steel = new THREE.MeshStandardMaterial({color:0xBFC4C6, roughness:.4, metalness:.8});
+  const film = new THREE.MeshPhysicalMaterial({color:0xF2F5F4, transparent:true, opacity:.55, roughness:.5, side:THREE.DoubleSide, depthWrite:false});
+  const crop = new THREE.MeshStandardMaterial({color:0xFFFFFF, roughness:.9, flatShading:true}), plants = [];
+  [-14, -7, 7, 14].forEach((cz, k) => {
+    const hx = k % 2 ? 9 : 8, r = 3, cx = k % 2 ? 1 : -1;
+    const t0 = Math.asin(0.6 / r);
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(r, r, hx * 2, 64, 1, true, t0, Math.PI - 2 * t0), film); f.rotation.z = Math.PI / 2; f.position.set(cx, 0, cz); f.renderOrder = 1; scene.add(f);
+    [-1, 1].forEach(s => { const e = new THREE.Mesh(new THREE.CircleGeometry(r, 40, 0, Math.PI), film); e.rotation.y = Math.PI / 2; e.position.set(cx + s * hx, 0, cz); scene.add(e); });
+    for (let x = -hx; x <= hx + 0.01; x += 2){ const h = new THREE.Mesh(new THREE.TorusGeometry(r, 0.02, 6, 48, Math.PI), steel); h.rotation.y = Math.PI / 2; h.position.set(cx + x, 0, cz); h.castShadow = true; scene.add(h); }
+    [-1.5, -0.5, 0.5, 1.5].forEach(dz => { for (let x = -hx + 0.6; x < hx - 0.5; x += 0.32) plants.push([cx + x + (rnd() - .5) * 0.06, cz + dz + (rnd() - .5) * 0.08]); });
+  });
+  const pm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), crop, plants.length), o = new THREE.Object3D(), col = new THREE.Color();
+  plants.forEach(([x, z], i) => { const s = 0.16 + rnd() * 0.08; o.position.set(x, s * 0.9, z); o.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); o.scale.set(s, s * (1.1 + rnd() * 0.6), s); o.updateMatrix(); pm.setMatrixAt(i, o.matrix); pm.setColorAt(i, col.setHSL(0.27 + rnd() * 0.04, 0.45, 0.22 + rnd() * 0.12)); });
+  pm.castShadow = pm.receiveShadow = true; scene.add(pm);
+})();
+
+// ---------- vinyl greenhouse ----------
+const lidarTargets = [];
+const proxyMat = new THREE.MeshBasicMaterial({visible:false});
+function proxy(w, h, d, x, y, z){ const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), proxyMat); m.position.set(x, y, z); scene.add(m); lidarTargets.push(m); return m; }
+const GH = {hx:6, r:3};
+(function greenhouse(){
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(GH.hx * 2, GH.r * 2), new THREE.MeshStandardMaterial({roughness:1,
+    map: canvasTex(512, 256, (x, w, h) => speckle(x, w, h, '#6E5640', ['rgba(40,28,18,.35)', 'rgba(150,124,92,.3)', 'rgba(96,76,56,.4)'], 0.4), {repeat:[6, 3]})}));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = 0.002; floor.receiveShadow = true; scene.add(floor);
+  const steel = new THREE.MeshStandardMaterial({color:0xC3C8CB, roughness:.35, metalness:.85});
+  for (let x = -GH.hx; x <= GH.hx + 0.01; x += 1){
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(GH.r, 0.013, 6, 72, Math.PI), steel);
+    hoop.rotation.y = Math.PI / 2; hoop.position.x = x; hoop.castShadow = true; scene.add(hoop);
+    proxy(0.03, 0.8, 0.03, x, 0.4, GH.r - 0.012); proxy(0.03, 0.8, 0.03, x, 0.4, -GH.r + 0.012);
+  }
+  [Math.PI / 2, Math.PI / 4, 3 * Math.PI / 4, 0.42, Math.PI - 0.42].forEach(a => {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, GH.hx * 2, 8), steel);
+    p.rotation.z = Math.PI / 2; p.position.set(0, Math.sin(a) * GH.r, Math.cos(a) * GH.r); p.castShadow = true; scene.add(p);
+  });
+  const filmMat = new THREE.MeshStandardMaterial({color:0xF4F8FA, transparent:true, opacity:.13, roughness:.25, side:THREE.DoubleSide, depthWrite:false});
+  const t0 = Math.asin(1 / GH.r);
+  const film = new THREE.Mesh(new THREE.CylinderGeometry(GH.r + 0.01, GH.r + 0.01, GH.hx * 2, 72, 1, true, t0, Math.PI - 2 * t0), filmMat);
+  film.rotation.z = Math.PI / 2; scene.add(film);
+  [-1, 1].forEach(s => {
+    const end = new THREE.Mesh(new THREE.CircleGeometry(GH.r, 48, 0, Math.PI), filmMat);
+    end.rotation.y = Math.PI / 2; end.position.x = s * GH.hx; scene.add(end);
+    proxy(0.01, 1.2, GH.r * 1.8, s * GH.hx, 0.6, 0);
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, GH.hx * 2, 12), new THREE.MeshStandardMaterial({color:0xE6ECEE, roughness:.6}));
+    roll.rotation.z = Math.PI / 2; roll.position.set(0, 1, s * Math.sqrt(GH.r * GH.r - 1)); roll.castShadow = true; scene.add(roll);
+  });
+  // neighbouring beds with young greens and drip tape
+  const wood = new THREE.MeshStandardMaterial({color:0x8A6B4A, roughness:.9});
+  const bedSoil = new THREE.MeshStandardMaterial({roughness:1, map: canvasTex(256, 64, (x, w, h) => speckle(x, w, h, '#4B382A', ['rgba(30,20,12,.4)', 'rgba(120,96,72,.3)'], 0.5), {repeat:[10, 1]})});
+  [-1.75, 1.75].forEach(z => {
+    const soil = new THREE.Mesh(new THREE.BoxGeometry(10, 0.12, 1.0), bedSoil); soil.position.set(0, 0.06, z); soil.receiveShadow = true; scene.add(soil);
+    [-0.52, 0.52].forEach(dz => { const b = new THREE.Mesh(new THREE.BoxGeometry(10, 0.15, 0.03), wood); b.position.set(0, 0.075, z + dz); b.castShadow = b.receiveShadow = true; scene.add(b); });
+    [-0.3, 0, 0.3].forEach(dz => { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 10, 6), new THREE.MeshStandardMaterial({color:0x111111, roughness:.6})); t.rotation.z = Math.PI / 2; t.position.set(0, 0.125, z + dz + 0.06); scene.add(t); });
+    proxy(9.6, 0.3, 0.9, 0, 0.2, z);
+  });
+  const leafDraw = (x, w, h, mid, edge, dark) => {
+    const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, edge); g.addColorStop(0.5, mid); g.addColorStop(1, edge);
+    x.fillStyle = g; x.beginPath();
+    for (let k = 0; k <= 80; k++){ const a = k / 80 * Math.PI * 2, r = 1 + 0.07 * Math.sin(a * 15); x.lineTo(w / 2 + Math.cos(a) * w * 0.46 * r, h * 0.52 + Math.sin(a) * h * 0.46 * r); }
+    x.closePath(); x.fill();
+    x.globalCompositeOperation = 'source-atop';
+    const v = x.createLinearGradient(0, h, 0, 0); v.addColorStop(0, 'rgba(0,0,0,.25)'); v.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = v; x.fillRect(0, 0, w, h);
+    x.strokeStyle = 'rgba(235,245,210,.75)'; x.lineWidth = 2.2; x.beginPath(); x.moveTo(w / 2, h); x.lineTo(w / 2, h * 0.12); x.stroke();
+    x.strokeStyle = dark; x.lineWidth = 0.8; for (let k = 0; k < 6; k++){ const y = h * (0.25 + k * 0.11); x.beginPath(); x.moveTo(w / 2, y + 6); x.lineTo(w * 0.15, y); x.moveTo(w / 2, y + 6); x.lineTo(w * 0.85, y); x.stroke(); }
+  };
+  const leafTexG = canvasTex(64, 96, (x, w, h) => leafDraw(x, w, h, '#A6D46C', '#4F8E2E', 'rgba(40,80,20,.35)'));
+  const leafTexR = canvasTex(64, 96, (x, w, h) => leafDraw(x, w, h, '#8DBE5A', '#3E6E26', 'rgba(30,60,20,.4)'));
+  const rosette = (() => {
+    const pos = [], nrm = [], uv = [];
+    for (let k = 0; k < 9; k++){
+      const g = new THREE.PlaneGeometry(0.1, 0.15).toNonIndexed(); g.translate(0, 0.075, 0);
+      g.rotateX(-(0.45 + (k % 3) * 0.3)); g.rotateY(k * Math.PI * 2 / 9 + (k % 2) * 0.3);
+      const sc = k % 3 === 0 ? 0.75 : 1; g.scale(sc, sc, sc);
+      pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array); uv.push(...g.attributes.uv.array);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    return geo;
+  })();
+  const spotsG = [], spotsR = [];
+  [-1.75, 1.75].forEach(z => [-0.3, 0, 0.3].forEach((dz, r) => { for (let k = 0; k < 32; k++) ((k + r) % 3 === 0 ? spotsR : spotsG).push([-4.65 + k * 0.3 + (Math.random() - .5) * 0.04, z + dz]); }));
+  const o = new THREE.Object3D(), col = new THREE.Color();
+  [[leafTexG, spotsG], [leafTexR, spotsR]].forEach(([tex, list]) => {
+    const m = new THREE.InstancedMesh(rosette, new THREE.MeshLambertMaterial({map: tex, alphaTest: 0.5, side: THREE.DoubleSide, color: 0xFFFFFF}), list.length);
+    list.forEach(([x, z], i) => { o.position.set(x, 0.118, z); o.rotation.set(0, Math.random() * 6, 0); const s = 0.9 + Math.random() * 0.35; o.scale.set(s, s * (0.85 + Math.random() * 0.3), s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.setHSL(0, 0, 0.85 + Math.random() * 0.15)); });
+    m.castShadow = m.receiveShadow = true; scene.add(m);
+  });
+  // our test bed
+  const bw = new THREE.MeshStandardMaterial({color:0x9C7A55, roughness:.85});
+  [[0, -BED.hz - 0.015, BED.hx * 2 + 0.06, 0.03], [0, BED.hz + 0.015, BED.hx * 2 + 0.06, 0.03], [-BED.hx - 0.015, 0, 0.03, BED.hz * 2], [BED.hx + 0.015, 0, 0.03, BED.hz * 2]].forEach(([x, z, w, d]) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.15, d), bw); b.position.set(x, 0.075, z); b.castShadow = b.receiveShadow = true; scene.add(b);
+  });
+  const under = new THREE.Mesh(new THREE.BoxGeometry(BED.hx * 2, BED.y - 0.004, BED.hz * 2), new THREE.MeshStandardMaterial({color:0x3E2E22, roughness:1}));
+  under.position.y = (BED.y - 0.004) / 2; scene.add(under);
+  // blue water barrel, stacked crates, a worker
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.9, 28), new THREE.MeshStandardMaterial({color:0x2C62B0, roughness:.4}));
+  barrel.position.set(4.6, 0.45, -0.75); barrel.castShadow = true; scene.add(barrel); lidarTargets.push(barrel);
+  [[-3.4, 0.9, 0xE2B13C], [-3.4, 0.6, 0xC9452F], [-3.0, 0.9, 0x3D7F4A]].forEach(([x, z, c], k) => {
+    const cr = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.28, 0.3), new THREE.MeshStandardMaterial({color:c, roughness:.6}));
+    cr.position.set(x, 0.14 + (k === 1 ? 0.28 : 0), z - (k === 1 ? 0.3 : 0)); cr.castShadow = true; scene.add(cr); lidarTargets.push(cr);
+  });
+  const g = new THREE.Group(); g.position.set(2.4, 0, 0.95); g.rotation.y = Math.PI + 0.5; scene.add(g);
+  const pants = new THREE.MeshStandardMaterial({color:0x2E3440, roughness:.9}), shirt = new THREE.MeshStandardMaterial({color:0xD5EE3A, roughness:.7});
+  const skin = new THREE.MeshStandardMaterial({color:0xC8996F, roughness:.8}), hat = new THREE.MeshStandardMaterial({color:0xE9E3D0, roughness:.9});
+  const pa = (geo, m, x, y, z) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = true; g.add(q); return q; };
+  [-0.1, 0.1].forEach(s => pa(new THREE.CylinderGeometry(0.075, 0.065, 0.86, 10), pants, s, 0.43, 0));
+  pa(new THREE.CylinderGeometry(0.2, 0.17, 0.62, 14), shirt, 0, 1.17, 0).scale.z = 0.65;
+  [-1, 1].forEach(s => { const a = pa(new THREE.CylinderGeometry(0.05, 0.045, 0.58, 8), shirt, s * 0.24, 1.13, 0.1); a.rotation.x = -0.7; });
+  pa(new THREE.SphereGeometry(0.11, 16, 12), skin, 0, 1.6, 0);
+  pa(new THREE.CylinderGeometry(0.2, 0.2, 0.015, 20), hat, 0, 1.68, 0); pa(new THREE.CylinderGeometry(0.09, 0.11, 0.08, 16), hat, 0, 1.72, 0);
+  const tb = pa(new THREE.BoxGeometry(0.28, 0.02, 0.2), new THREE.MeshStandardMaterial({color:0x111418, roughness:.3}), 0, 1.0, 0.33); tb.rotation.x = -0.6;
+  proxy(0.4, 1.2, 0.3, 2.4, 0.6, 0.95);
+})();
+
+// bed soil surface (painted as the car plants)
+const bc = document.createElement('canvas'); bc.width = Math.round(BED.hx * 2 * PPM); bc.height = Math.round(BED.hz * 2 * PPM);
+const bx = bc.getContext('2d');
+const baseBed = document.createElement('canvas'); baseBed.width = bc.width; baseBed.height = bc.height;
+(function drawBaseBed(){
+  const b = baseBed.getContext('2d'), W = baseBed.width, H = baseBed.height;
+  b.fillStyle = '#4A372A'; b.fillRect(0, 0, W, H);
+  for (let i = 0; i < 160; i++){
+    const x = Math.random() * W, y = Math.random() * H, r = 15 + Math.random() * 60;
+    const g = b.createRadialGradient(x, y, 0, x, y, r);
+    const tone = Math.random() < .5 ? '34,24,16' : '108,84,62';
+    g.addColorStop(0, `rgba(${tone},.22)`); g.addColorStop(1, `rgba(${tone},0)`);
+    b.fillStyle = g; b.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 60000; i++){
+    const r = Math.random();
+    b.fillStyle = r < .45 ? 'rgba(28,18,10,.35)' : r < .85 ? 'rgba(118,92,68,.32)' : 'rgba(170,150,120,.35)';
+    const s = 1 + Math.random() * 2.2; b.fillRect(Math.random() * W, Math.random() * H, s, s);
+  }
+  // rake marks along the bed
+  for (let y = 4; y < H; y += 7 + Math.random() * 4){ b.strokeStyle = 'rgba(30,20,12,.12)'; b.lineWidth = 2; b.beginPath(); b.moveTo(0, y); for (let x = 0; x <= W; x += 40) b.lineTo(x, y + (Math.random() - .5) * 2); b.stroke(); }
+})();
+const bedTex = new THREE.CanvasTexture(bc); bedTex.encoding = THREE.sRGBEncoding; bedTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+const bedBump = new THREE.CanvasTexture(baseBed);
+const bedGeo = new THREE.PlaneGeometry(BED.hx * 2, BED.hz * 2); bedGeo.rotateX(-Math.PI / 2);
+const bedMesh = new THREE.Mesh(bedGeo, new THREE.MeshStandardMaterial({map:bedTex, bumpMap:bedBump, bumpScale:0.004, roughness:0.97}));
+bedMesh.position.y = BED.y; bedMesh.receiveShadow = true; scene.add(bedMesh);
+(function clods(){
+  const n = 3200, m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({color:0xFFFFFF, roughness:1}), n);
+  const o = new THREE.Object3D(), col = new THREE.Color();
+  for (let i = 0; i < n; i++){
+    const s = 0.002 + Math.pow(Math.random(), 4) * 0.007;
+    o.position.set((Math.random() * 2 - 1) * (BED.hx - 0.02), BED.y + s * 0.2, (Math.random() * 2 - 1) * (BED.hz - 0.02));
+    o.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); o.scale.set(s, s * 0.5, s * (0.7 + Math.random() * 0.6)); o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+    m.setColorAt(i, col.setHSL(0.07 + Math.random() * 0.03, 0.3, 0.16 + Math.random() * 0.12).convertSRGBToLinear());
+  }
+  m.castShadow = true; m.receiveShadow = true; scene.add(m);
+})();
+// overlay plane above the bed
+const ovCanvas = document.createElement('canvas'); ovCanvas.width = 64; ovCanvas.height = 22;
+const ox = ovCanvas.getContext('2d');
+const ovTex = new THREE.CanvasTexture(ovCanvas); ovTex.encoding = THREE.sRGBEncoding;
+const overlay = new THREE.Mesh(bedGeo, new THREE.MeshBasicMaterial({map:ovTex, transparent:true, depthWrite:false, toneMapped:false}));
+overlay.position.y = BED.y + 0.003; overlay.visible = false; overlay.renderOrder = 2; scene.add(overlay);
+
+// ---------- materials for the car ----------
+const plateAlpha = canvasTex(64, 64, (x, w) => {
+  x.fillStyle = '#fff'; x.fillRect(0, 0, w, w); x.fillStyle = '#000';
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++){
+    const cx = 8 + i * 16 + (j % 2) * 8, cy = 8 + j * 16;
+    x.beginPath(); for (let k = 0; k < 6; k++){ const a = k * Math.PI / 3; x.lineTo(cx + Math.cos(a) * 5, cy + Math.sin(a) * 5); } x.fill();
+  }
+}, {color:false, repeat:[1 / 0.028, 1 / 0.028]});
+const pcbTex = (base, w, h, draw) => canvasTex(w, h, (x) => { x.fillStyle = base; x.fillRect(0, 0, w, h); for (let i = 0; i < 140; i++){ x.strokeStyle = 'rgba(255,255,255,.08)'; x.beginPath(); const px = Math.random() * w, py = Math.random() * h; x.moveTo(px, py); x.lineTo(px + (Math.random() - .5) * 60, py); x.lineTo(px + (Math.random() - .5) * 60, py + (Math.random() - .5) * 60); x.stroke(); } if (draw) draw(x, w, h); });
+const MAT = {
+  plate: new THREE.MeshStandardMaterial({color:0x1D1E20, roughness:.55, alphaMap:plateAlpha, alphaTest:0.5, side:THREE.DoubleSide}),
+  standoff: new THREE.MeshStandardMaterial({color:0xC8CCD0, roughness:.25, metalness:.9}),
+  dxl: new THREE.MeshStandardMaterial({color:0x151617, roughness:.45}),
+  rubber: new THREE.MeshStandardMaterial({color:0x161616, roughness:.95}),
+  rim: new THREE.MeshStandardMaterial({color:0x232426, roughness:.4, metalness:.3}),
+  batt: new THREE.MeshStandardMaterial({color:0x2D3A55, roughness:.5}),
+  rpi: new THREE.MeshStandardMaterial({color:0xFFFFFF, roughness:.5, map: pcbTex('#1F6B3A', 128, 96, (x) => { x.fillStyle = '#C9C9C9'; x.fillRect(4, 4, 16, 16); x.fillStyle = '#111'; x.fillRect(40, 30, 26, 26); })}),
+  opencr: new THREE.MeshStandardMaterial({color:0xFFFFFF, roughness:.5, map: pcbTex('#1C2C4A', 128, 96, (x) => { x.fillStyle = '#111'; x.fillRect(50, 35, 22, 22); x.fillStyle = '#EAEAEA'; x.fillRect(6, 70, 30, 16); })}),
+  silver: new THREE.MeshStandardMaterial({color:0xBFC3C6, roughness:.3, metalness:.85}),
+  chip: new THREE.MeshStandardMaterial({color:0x101010, roughness:.4}),
+  header: new THREE.MeshStandardMaterial({color:0x0E0E0E, roughness:.5}),
+  lds: new THREE.MeshStandardMaterial({color:0x202224, roughness:.45}),
+  ldsTop: new THREE.MeshPhysicalMaterial({color:0x111214, roughness:.2, clearcoat:1}),
+  blue: new THREE.MeshBasicMaterial({color:0x3D7BFF, toneMapped:false}),
+  red: new THREE.MeshBasicMaterial({color:0xFF3B30, toneMapped:false}),
+  greenLed: new THREE.MeshBasicMaterial({color:0x46FF6A, toneMapped:false}),
+  head: new THREE.MeshBasicMaterial({color:0xFFF6DD, toneMapped:false}),
+  amber: new THREE.MeshStandardMaterial({color:0xE8C21C, roughness:.5}),
+  estop: new THREE.MeshStandardMaterial({color:0xC8221A, roughness:.35}),
+  newPart: new THREE.MeshPhysicalMaterial({color:ACCENT, roughness:.4, clearcoat:.5, clearcoatRoughness:.3}),
+  tpu: new THREE.MeshStandardMaterial({color:0x2A2A2A, roughness:.85}),
+  clear: new THREE.MeshPhysicalMaterial({color:0xF0F4F6, transparent:true, opacity:.28, roughness:.05, clearcoat:1, depthWrite:false, side:THREE.DoubleSide}),
+  smoke: new THREE.MeshPhysicalMaterial({color:0x5A5F64, transparent:true, opacity:.45, roughness:.1, depthWrite:false, side:THREE.DoubleSide}),
+  servo: new THREE.MeshStandardMaterial({color:0x2448A6, roughness:.5}),
+  grille: new THREE.MeshStandardMaterial({color:0x1A1B1C, roughness:.6}),
+  steel: new THREE.MeshStandardMaterial({color:0xA9AEB2, roughness:.25, metalness:.9}),
+  lens: new THREE.MeshStandardMaterial({color:0x0C1418, roughness:.05, metalness:.8}),
+  seed: new THREE.MeshStandardMaterial({color:0xD9C27E, roughness:.6}),
+  seedPlate: new THREE.MeshStandardMaterial({color:0xFFFFFF, roughness:.5, map: canvasTex(128, 128, (x, w) => {
+    x.fillStyle = '#3A3E40'; x.beginPath(); x.arc(64, 64, 63, 0, 7); x.fill();
+    x.fillStyle = '#2A1C10'; for (let k = 0; k < HOLES; k++){ const a = k / HOLES * Math.PI * 2; x.beginPath(); x.arc(64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50, 6, 0, 7); x.fill(); }
+    x.fillStyle = '#333'; x.beginPath(); x.arc(64, 64, 10, 0, 7); x.fill();
+  })}),
+};
+const kitMats = new Set([MAT.newPart]);
+
+// ---------- car builder ----------
+function add(parent, geo, mat, x, y, z){ const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); parent.add(m); return m; }
+function anchor(parent, x, y, z){ const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; }
+function roundRectShape(w, d, r){
+  const s = new THREE.Shape(), x = -w / 2, y = -d / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + d - r); s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
+  s.lineTo(x + r, y + d); s.quadraticCurveTo(x, y + d, x, y + d - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s;
+}
+function slab(shape, t){ const g = new THREE.ExtrudeGeometry(shape, {depth:t, bevelEnabled:false, curveSegments:6}); g.rotateX(-Math.PI / 2); return g; }
+
+const PL = [0.012, 0.060, 0.103, 0.146];  // TurtleBot plate heights
+const WR = 0.033, TRACK = 0.16;
+const car = (function buildCar(){
+  const R = {};
+  const root = new THREE.Group(); root.rotation.order = 'YXZ'; scene.add(root); R.root = root;
+  const body = new THREE.Group(); root.add(body); R.body = body;           // everything except wheels (lifts slightly with tyre sleeves)
+  // ----- TurtleBot3 Burger (kept) -----
+  const tb = new THREE.Group(); body.add(tb); R.tb = tb;
+  const plateGeo = (() => { const s = new THREE.Shape(); const h = 0.069, c = 0.022; [[-h + c, -h], [h - c, -h], [h, -h + c], [h, h - c], [h - c, h], [-h + c, h], [-h, h - c], [-h, -h + c]].forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return slab(s, 0.003); })();
+  R.plates = []; PL.forEach(y => { const p = add(tb, plateGeo, MAT.plate, 0, y, 0.01); p.castShadow = true; R.plates.push(p); });
+  for (let i = 0; i < 3; i++) [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+    const h = PL[i + 1] - PL[i]; add(tb, new THREE.CylinderGeometry(0.0035, 0.0035, h, 8), MAT.standoff, sx * 0.056, PL[i] + 0.003 + h / 2, 0.01 + sz * 0.056);
+  });
+  [-1, 1].forEach(s => {
+    add(tb, new THREE.BoxGeometry(0.034, 0.0465, 0.0285), MAT.dxl, s * 0.045, PL[0] + 0.003 + 0.023, 0);
+    add(tb, new THREE.CylinderGeometry(0.006, 0.006, 0.012, 12), MAT.silver, s * 0.066, WR, 0).rotation.z = Math.PI / 2;
+  });
+  add(tb, new THREE.BoxGeometry(0.033, 0.024, 0.088), MAT.batt, 0, PL[0] + 0.015, 0.01);
+  const ocr = add(tb, new THREE.BoxGeometry(0.075, 0.002, 0.105), MAT.opencr, 0, PL[1] + 0.006, 0.01);
+  add(tb, new THREE.BoxGeometry(0.014, 0.006, 0.01), MAT.silver, 0.02, PL[1] + 0.01, 0.055);
+  add(tb, new THREE.SphereGeometry(0.0018, 8, 6), MAT.red, -0.025, PL[1] + 0.009, -0.03);
+  add(tb, new THREE.SphereGeometry(0.0018, 8, 6), MAT.greenLed, -0.02, PL[1] + 0.009, -0.03);
+  R.opencrA = anchor(tb, 0.038, PL[1] + 0.01, 0.0);
+  add(tb, new THREE.BoxGeometry(0.056, 0.0016, 0.085), MAT.rpi, 0, PL[2] + 0.006, 0.01);
+  add(tb, new THREE.BoxGeometry(0.016, 0.014, 0.021), MAT.silver, -0.015, PL[2] + 0.014, 0.047);
+  add(tb, new THREE.BoxGeometry(0.013, 0.016, 0.017), MAT.silver, 0.016, PL[2] + 0.015, 0.047);
+  add(tb, new THREE.BoxGeometry(0.005, 0.008, 0.05), MAT.header, 0.024, PL[2] + 0.011, 0.005);
+  add(tb, new THREE.SphereGeometry(0.0016, 8, 6), MAT.red, -0.022, PL[2] + 0.008, -0.025);
+  R.rpiA = anchor(tb, -0.028, PL[2] + 0.01, 0.01);
+  R.ballCaster = add(tb, new THREE.SphereGeometry(0.0115, 16, 12), MAT.steel, 0, 0.0115, -0.055);
+  // wheels with Dynamixel horns
+  R.wheels = [];
+  [-1, 1].forEach(s => {
+    const w = new THREE.Group(); w.position.set(s * TRACK / 2, WR, 0); root.add(w);
+    const spin = new THREE.Group(); w.add(spin);
+    const tyreMat = MAT.rubber.clone(); tyreMat.side = THREE.DoubleSide; const tyre = add(spin, new THREE.LatheGeometry([[0.021, -0.0105], [0.029, -0.0105], [0.0322, -0.008], [0.0332, -0.003], [0.0332, 0.003], [0.0322, 0.008], [0.029, 0.0105], [0.021, 0.0105]].map(([r, y]) => new THREE.Vector2(r, y)), 40), tyreMat); tyre.rotation.z = Math.PI / 2;
+    const rim = add(spin, new THREE.CylinderGeometry(0.023, 0.023, 0.021, 24), MAT.rim); rim.rotation.z = Math.PI / 2;
+    for (let k = 0; k < 6; k++){ const sp = add(spin, new THREE.BoxGeometry(0.022, 0.004, 0.003), MAT.dxl, s * 0.0108, 0, 0); sp.rotation.x = k * Math.PI / 3; sp.position.set(s * 0.011, Math.sin(k * Math.PI / 3) * 0.011, Math.cos(k * Math.PI / 3) * 0.011); sp.rotation.set(-k * Math.PI / 3, 0, 0); }
+    // TPU lug sleeve (added)
+    const sleeve = new THREE.Group(); spin.add(sleeve);
+    const band = add(sleeve, new THREE.CylinderGeometry(WR + 0.002, WR + 0.002, 0.026, 36, 1, true), MAT.tpu); band.rotation.z = Math.PI / 2;
+    for (let k = 0; k < 20; k++){
+      const a = k / 20 * Math.PI * 2, lug = add(sleeve, new THREE.BoxGeometry(0.012, 0.0035, 0.006), MAT.tpu, (k % 2 ? 1 : -1) * 0.006, Math.sin(a) * (WR + 0.0035), Math.cos(a) * (WR + 0.0035));
+      lug.rotation.x = -a; lug.rotation.y = (k % 2 ? 1 : -1) * 0.35;
+    }
+    R.wheels.push({w, spin, sleeve, side:s});
+    w.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  });
+  // LiDAR (kept), positioned on the top plate or on the mast
+  const lidar = new THREE.Group(); body.add(lidar); R.lidar = lidar;
+  add(lidar, new THREE.BoxGeometry(0.069, 0.024, 0.0955), MAT.lds, 0, 0.012, 0);
+  add(lidar, new THREE.CylinderGeometry(0.035, 0.035, 0.012, 32), MAT.lds, 0, 0.03, 0);
+  const top = new THREE.Group(); top.position.y = 0.036; lidar.add(top); R.lidarTop = top;
+  add(top, new THREE.CylinderGeometry(0.034, 0.034, 0.016, 32), MAT.ldsTop, 0, 0.008, 0);
+  add(top, new THREE.BoxGeometry(0.012, 0.008, 0.004), MAT.chip, 0, 0.008, 0.034);
+  add(lidar, new THREE.TorusGeometry(0.03, 0.0018, 6, 40), MAT.blue, 0, 0.052, 0).rotation.x = Math.PI / 2;
+  R.lidarA = anchor(lidar, 0, 0.06, 0);
+  R.lidarEye = anchor(lidar, 0, 0.044, 0);
+  // ----- agricultural kit (added) -----
+  const kit = new THREE.Group(); body.add(kit); R.kit = kit;
+  const shell = new THREE.Group(); kit.add(shell); R.shell = shell;
+  // one-piece moulded body with rounded edges and Seedra decals
+  const prof = new THREE.Shape();
+  prof.moveTo(-0.08, 0.016); prof.lineTo(0.1, 0.016); prof.quadraticCurveTo(0.122, 0.017, 0.123, 0.04); prof.lineTo(0.124, 0.08);
+  prof.quadraticCurveTo(0.122, 0.098, 0.106, 0.114); prof.lineTo(0.088, 0.142); prof.quadraticCurveTo(0.082, 0.152, 0.07, 0.152);
+  prof.lineTo(-0.07, 0.152); prof.quadraticCurveTo(-0.082, 0.152, -0.082, 0.14); prof.closePath();
+  const bodyG = new THREE.ExtrudeGeometry(prof, {depth:0.122, bevelEnabled:true, bevelThickness:0.006, bevelSize:0.005, bevelSegments:4, curveSegments:10});
+  bodyG.rotateY(-Math.PI / 2); bodyG.translate(0.061, 0, 0.01); bodyG.computeVertexNormals();
+  const bodyM = add(shell, bodyG, MAT.newPart); bodyM.castShadow = true; bodyM.receiveShadow = true;
+  const decalTex = canvasTex(512, 128, (x, w, h) => {
+    const leaf = new Path2D('M50 40C37 33 33 15 50 2C67 15 63 33 50 40ZM50 16.5a8.5 8.5 0 1 0 .01 0Z');
+    x.save(); x.translate(14, 6); x.scale(1.16, 1.16); x.translate(50, 50); x.rotate(-0.31); x.translate(-50, -50);
+    x.fillStyle = '#8CC63F'; for (let k = 0; k < 4; k++){ x.save(); x.translate(50, 50); x.rotate(k * Math.PI / 2); x.translate(-50, -50); x.fill(leaf, 'evenodd'); x.restore(); }
+    x.strokeStyle = '#121412'; x.lineWidth = 7; x.lineCap = 'round'; x.beginPath(); x.moveTo(50, 25); x.lineTo(50, 75); x.moveTo(25, 50); x.lineTo(75, 50); x.stroke();
+    x.fillStyle = '#121412'; [[50, 25], [75, 50], [50, 75], [25, 50]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 5.5, 0, 7); x.fill(); });
+    x.save(); x.translate(50, 50); x.rotate(Math.PI / 4); x.fillRect(-10, -10, 20, 20); x.restore();
+    x.restore();
+    x.fillStyle = '#121412'; x.font = '800 70px "Red Hat Display", "Arial Black", Arial, sans-serif'; x.fillText('SEEDRA', 146, 84);
+    x.font = '600 22px "Red Hat Mono", monospace'; x.fillStyle = '#4A4F49'; x.fillText('GROUND · G1', 150, 114);
+  });
+  const decalMat = new THREE.MeshStandardMaterial({map: decalTex, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2});
+  [-1, 1].forEach(s => {
+    const fender = add(shell, new THREE.CylinderGeometry(0.047, 0.047, 0.034, 28, 1, true, 0.25, Math.PI - 0.5), MAT.newPart, s * 0.08, WR, 0);
+    fender.rotation.z = Math.PI / 2; fender.castShadow = true;
+    add(shell, new THREE.BoxGeometry(0.003, 0.006, 0.15), MAT.grille, s * 0.0672, 0.03, 0.02);
+    const dec = add(shell, new THREE.PlaneGeometry(0.11, 0.0275), decalMat, s * 0.0668, 0.105, 0.004); dec.rotation.y = s * Math.PI / 2;
+  });
+  // front: dark sensor window, a pair of small work lights and a status light bar
+  add(shell, new THREE.BoxGeometry(0.104, 0.016, 0.003), MAT.grille, 0, 0.09, 0.1398);
+  add(shell, new THREE.BoxGeometry(0.03, 0.006, 0.002), MAT.lens, 0, 0.09, 0.1412);
+  add(shell, new THREE.BoxGeometry(0.104, 0.0025, 0.002), MAT.greenLed, 0, 0.077, 0.1405);
+  // rear: emergency stop and charge port
+  const estop = new THREE.Group(); estop.position.set(0.042, 0.152, -0.06); shell.add(estop);
+  add(estop, new THREE.CylinderGeometry(0.011, 0.011, 0.006, 24), MAT.amber, 0, 0.003, 0);
+  add(estop, new THREE.CylinderGeometry(0.008, 0.0085, 0.009, 24), MAT.estop, 0, 0.0095, 0);
+  add(shell, new THREE.CylinderGeometry(0.004, 0.004, 0.004, 16), MAT.grille, -0.03, 0.06, -0.0795).rotation.x = Math.PI / 2;
+  R.shellA = anchor(shell, -0.066, 0.11, 0.06);
+
+  // LiDAR mast
+  const mast = new THREE.Group(); kit.add(mast); R.mast = mast;
+  add(mast, new THREE.CylinderGeometry(0.006, 0.006, 0.07, 10), MAT.steel, -0.02, 0.189, 0.07);
+  add(mast, new THREE.CylinderGeometry(0.006, 0.006, 0.07, 10), MAT.steel, 0.02, 0.189, 0.07);
+  add(mast, new THREE.BoxGeometry(0.08, 0.004, 0.1), MAT.newPart, 0, 0.226, 0.07);
+  // front swivel casters
+  R.casters = [];
+  [-1, 1].forEach(s => {
+    const c = new THREE.Group(); c.position.set(s * 0.045, 0, 0.062); kit.add(c);
+    add(c, new THREE.CylinderGeometry(0.008, 0.008, 0.003, 16), MAT.steel, 0, 0.0115 + 0.0105, 0);
+    const fork = new THREE.Group(); fork.position.y = 0.022; c.add(fork);
+    [-1, 1].forEach(q => add(fork, new THREE.BoxGeometry(0.002, 0.014, 0.008), MAT.steel, q * 0.006, -0.006, -0.004));
+    const wh = add(fork, new THREE.CylinderGeometry(0.0105, 0.0105, 0.008, 18), MAT.rubber, 0, -0.0115, -0.006); wh.rotation.z = Math.PI / 2;
+    R.casters.push({fork, wheel: wh});
+  });
+  // seed hopper (rear, overhanging the meter)
+  const hopper = new THREE.Group(); hopper.position.set(0, 0.16, -0.085); kit.add(hopper); R.hopper = hopper;
+  add(hopper, new THREE.CylinderGeometry(0.042, 0.016, 0.075, 32, 1, true), MAT.clear, 0, 0.045, 0);
+  const lid = add(hopper, new THREE.CylinderGeometry(0.044, 0.044, 0.006, 32), MAT.newPart, 0, 0.085, 0); lid.castShadow = true;
+  add(hopper, new THREE.TorusGeometry(0.042, 0.002, 6, 32), MAT.newPart, 0, 0.082, 0).rotation.x = Math.PI / 2;
+  add(hopper, new THREE.CylinderGeometry(0.017, 0.017, 0.012, 20), MAT.newPart, 0, 0.004, 0);
+  R.fill = add(hopper, new THREE.BufferGeometry(), MAT.seed); R.fillShown = -1;
+  add(kit, new THREE.BoxGeometry(0.05, 0.004, 0.04), MAT.newPart, 0, 0.159, -0.07);
+  R.hopperA = anchor(hopper, 0, 0.095, 0);
+  // seeder row unit (meter, tube, opener, press wheel) — lifts for turns
+  const unit = new THREE.Group(); kit.add(unit); R.unit = unit;
+  const meter = new THREE.Group(); meter.position.set(0, 0.118, -0.098); unit.add(meter); R.meter = meter;
+  const plateG = new THREE.Group(); meter.add(plateG); R.seedPlate = plateG;
+  add(plateG, new THREE.CylinderGeometry(0.026, 0.026, 0.004, 36), MAT.seedPlate).rotation.z = Math.PI / 2;
+  add(meter, new THREE.CylinderGeometry(0.03, 0.03, 0.014, 36, 1, true), MAT.smoke).rotation.z = Math.PI / 2;
+  [-1, 1].forEach(s => add(meter, new THREE.CylinderGeometry(0.03, 0.03, 0.002, 36), MAT.smoke, s * 0.007, 0, 0).rotation.z = Math.PI / 2);
+  add(meter, new THREE.BoxGeometry(0.012, 0.022, 0.03), MAT.servo, 0.016, 0, 0);
+  R.meterA = anchor(meter, 0.024, 0, 0);
+  const tubeCurve = new THREE.CatmullRomCurve3([new V3(0, 0.09, -0.103), new V3(0, 0.06, -0.115), new V3(0, 0.03, -0.128), new V3(0, 0.012, -0.133)]);
+  R.tubeCurve = tubeCurve;
+  add(unit, new THREE.TubeGeometry(tubeCurve, 24, 0.0065, 12, false), MAT.clear);
+  const ir = add(unit, new THREE.BoxGeometry(0.02, 0.008, 0.016), MAT.chip, 0, 0.06, -0.115);
+  add(unit, new THREE.SphereGeometry(0.0016, 8, 6), MAT.red, 0.011, 0.062, -0.112);
+  R.irA = anchor(unit, -0.011, 0.06, -0.115);
+  // parallel arms from the hitch
+  [-1, 1].forEach(s => { const a = add(unit, new THREE.BoxGeometry(0.003, 0.006, 0.07), MAT.steel, s * 0.016, 0.045, -0.105); a.rotation.x = 0.55; });
+  add(unit, new THREE.BoxGeometry(0.014, 0.022, 0.012), MAT.servo, 0.03, 0.07, -0.083);
+  // furrow opener (shoe) and press wheel
+  const shoe = new THREE.Shape(); shoe.moveTo(0, 0.03); shoe.lineTo(0.022, 0.03); shoe.lineTo(0.012, -0.004); shoe.lineTo(-0.004, -0.004); shoe.closePath();
+  const sg = new THREE.ExtrudeGeometry(shoe, {depth:0.008, bevelEnabled:false}); sg.rotateY(Math.PI / 2); sg.translate(-0.004, 0, 0);
+  const shoeM = add(unit, sg, MAT.newPart, 0, 0.0, -0.118); shoeM.castShadow = true;
+  R.openerA = anchor(unit, 0, 0.0, -OB);
+  [-1, 1].forEach(s => add(unit, new THREE.BoxGeometry(0.002, 0.004, 0.05), MAT.steel, s * 0.009, 0.026, -0.158).rotation.x = 0.35);
+  const press = new THREE.Group(); press.position.set(0, 0.016, -PB); unit.add(press); R.press = press;
+  const pw = add(press, new THREE.CylinderGeometry(0.016, 0.016, 0.014, 24), MAT.newPart); pw.rotation.z = Math.PI / 2; pw.castShadow = true;
+  add(press, new THREE.CylinderGeometry(0.0035, 0.0035, 0.018, 10), MAT.steel).rotation.z = Math.PI / 2;
+  R.pressA = anchor(unit, 0.008, 0.016, -PB);
+  // seeds travelling down the tube
+  R.tubeSeeds = [];
+  for (let k = 0; k < 6; k++){ const s = add(unit, new THREE.SphereGeometry(0.0035, 10, 8), MAT.seed); s.scale.set(1, 0.85, 1.25); s.visible = false; R.tubeSeeds.push({m:s, t:-1}); }
+  // headlight beam for the evening
+  const spot = new THREE.SpotLight(0xFFF1D6, 0, 3, 0.55, 0.7, 1.5); spot.position.set(0, 0.07, 0.13); const st = anchor(shell, 0, 0.0, 0.8); spot.target = st; shell.add(spot); R.spot = spot;
+  root.traverse(o => { if (o.isMesh && !o.material.transparent && o.material !== MAT.head) o.castShadow = true; });
+  return R;
+})();
+function setFill(level){
+  level = clamp(level, 0, 1);
+  if (Math.abs(level - car.fillShown) < 0.01) return;
+  car.fillShown = level; car.fill.visible = level > 0.01;
+  if (!car.fill.visible) return;
+  const rb = 0.0145, rt = rb + (0.04 - rb) * level, h = 0.072 * level;
+  car.fill.geometry.dispose(); car.fill.geometry = new THREE.CylinderGeometry(rt, rb, h, 28);
+  car.fill.position.y = 0.0085 + h / 2;
+}
+let stockMode = false;
+function setStock(on){
+  stockMode = on;
+  car.kit.visible = !on; car.ballCaster.visible = on;
+  car.wheels.forEach(w => w.sleeve.visible = !on);
+  car.lidar.position.set(0, on ? PL[3] + 0.003 : 0.228, on ? 0.01 : 0.07);
+  car.body.position.y = on ? 0 : 0.0035;
+  labelDefs.forEach(d => d.hideInStock = d.n);
+}
+
+// convert every colour authored in sRGB to linear once
+(function linearize(){
+  const seen = new Set();
+  const fix = m => { if (!m || seen.has(m)) return; seen.add(m); if (m.color) m.color.convertSRGBToLinear(); if (m.emissive) m.emissive.convertSRGBToLinear(); };
+  scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(fix); });
+  scene.fog.color.convertSRGBToLinear();
+})();
+const glowTex = canvasTex(64, 64, (x, w) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.22, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); });
+function addGlow(mesh, hex, size){ const s = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, color: lin(hex), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false})); s.scale.set(size, size, 1); mesh.add(s); return s; }
+(function carGlows(){
+  const list = []; car.root.traverse(o => { if (o.isMesh && o.material === MAT.head) list.push(o); });
+  list.forEach(o => addGlow(o, 0xFFF1CF, 0.035));
+})();
+function setHighlight(on){
+  MAT.newPart.color.copy(lin(on ? ACCENT : STOCK));
+  MAT.tpu.color.copy(lin(on ? 0x8A5A20 : 0x2A2A2A));
+}
+
+// ---------- light presets ----------
+const LIGHTS = {
+  day: {elev:56, az:140, turb:7.5, ray:1.1, mie:0.005, mieG:0.82, sun:0xFFF1DC, sunI:2.5, hs:0xD6E2F0, hg:0x7A6848, hi:0.65, fog:0xCBD3D6, exp:0.6, cloud:0xFFFFFF, head:0},
+  eve: {elev:8, az:250, turb:9, ray:2.2, mie:0.007, mieG:0.87, sun:0xFFB676, sunI:2.0, hs:0xE8C9AE, hg:0x4E3F2C, hi:0.48, fog:0xD9BFA2, exp:0.7, cloud:0xFFD2B0, head:1.6},
+};
+function applyLight(k){
+  const L = LIGHTS[k];
+  sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - L.elev), THREE.MathUtils.degToRad(L.az));
+  [sky, envSky].forEach(s => { const u = s.material.uniforms; u.turbidity.value = L.turb; u.rayleigh.value = L.ray; u.mieCoefficient.value = L.mie; u.mieDirectionalG.value = L.mieG; u.sunPosition.value.copy(sunDir); });
+  sun.color.copy(lin(L.sun)); sun.intensity = L.sunI;
+  hemi.color.copy(lin(L.hs)); hemi.groundColor.copy(lin(L.hg)); hemi.intensity = L.hi;
+  scene.fog.color.copy(lin(L.fog));
+  renderer.toneMappingExposure = L.exp;
+  clouds.forEach(c => c.material.color.copy(lin(L.cloud)));
+  car.spot.intensity = L.head;
+  if (envRT) envRT.dispose();
+  envRT = pmrem.fromScene(envScene, 0.02); scene.environment = envRT.texture;
+  shadowSize = 0;
+}
+
+// ---------- labels ----------
+const labelDefs = [
+  {o:car.hopperA, t:'Seed hopper · 300 seeds', n:true, a:'t'},
+  {o:car.meterA, t:'Seed-plate meter + servo', n:true, a:'r'},
+  {o:car.irA, t:'IR seed counter', n:true, a:'l'},
+  {o:car.openerA, t:'Furrow opener', n:true, a:'l'},
+  {o:car.pressA, t:'Press wheel', n:true, a:'r'},
+  {o:car.shellA, t:'3D-printed body', n:true, a:'l'},
+  {o:car.lidarA, t:'LiDAR · kept', n:false, a:'t'},
+  {o:car.rpiA, t:'Raspberry Pi 4 · kept', n:false, a:'l'},
+  {o:car.opencrA, t:'OpenCR + Dynamixel · kept', n:false, a:'r'},
+];
+const labelsEl = $('labels');
+labelDefs.forEach(d => { const el = document.createElement('div'); el.className = 'lbl' + (d.n ? ' new' : ''); el.innerHTML = '<i></i>' + d.t; labelsEl.appendChild(el); d.el = el; });
+const tmpV = new V3(), tmpV2 = new V3(), tmpV3 = new V3();
+function updateLabels(show){
+  const w = vp.clientWidth, h = vp.clientHeight;
+  labelDefs.forEach(d => {
+    if (!show || (stockMode && d.n)){ d.el.hidden = true; return; }
+    d.o.getWorldPosition(tmpV); tmpV.project(camera);
+    if (tmpV.z > 1){ d.el.hidden = true; return; }
+    d.el.hidden = false;
+    const x = (tmpV.x * .5 + .5) * w, y = (-tmpV.y * .5 + .5) * h;
+    const al = {t:'translate(-50%, -135%)', b:'translate(-50%, 45%)', l:'translate(calc(-100% - 10px), -50%)', r:'translate(10px, -50%)'}[d.a];
+    d.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) ${al}`;
+  });
+}
+
+// ---------- LiDAR scan ----------
+const ray = new THREE.Raycaster(); ray.far = 3.5;
+const scanHits = new Float32Array(360 * 3).fill(-99), scanDist = new Float32Array(360).fill(99);
+const scanGeo = new THREE.BufferGeometry(); scanGeo.setAttribute('position', new THREE.BufferAttribute(scanHits, 3));
+const scanPts = new THREE.Points(scanGeo, new THREE.PointsMaterial({color:0xFF3344, size:0.035, sizeAttenuation:true, toneMapped:false}));
+scanPts.frustumCulled = false; scene.add(scanPts);
+const fanPos = new Float32Array(40 * 6);
+const fanGeo = new THREE.BufferGeometry(); fanGeo.setAttribute('position', new THREE.BufferAttribute(fanPos, 3));
+const fan = new THREE.LineSegments(fanGeo, new THREE.LineBasicMaterial({color:0xFF4455, transparent:true, opacity:.28, toneMapped:false}));
+fan.frustumCulled = false; scene.add(fan);
+let scanAng = 0, lidarOn = true;
+function scanStep(dt){
+  car.lidarEye.getWorldPosition(tmpV);
+  const steps = Math.min(40, Math.max(1, Math.round(5 * 360 * dt)));
+  const yaw = car.root.rotation.y;
+  for (let k = 0; k < steps; k++){
+    scanAng = (scanAng + 1) % 360;
+    const a = scanAng * Math.PI / 180 + yaw;
+    ray.set(tmpV, tmpV2.set(Math.sin(a), 0, Math.cos(a)));
+    const hit = ray.intersectObjects(lidarTargets, false)[0];
+    const i = scanAng * 3;
+    if (hit){ scanHits[i] = hit.point.x; scanHits[i + 1] = hit.point.y; scanHits[i + 2] = hit.point.z; scanDist[scanAng] = hit.distance; }
+    else { scanHits[i + 1] = -99; scanDist[scanAng] = 99; }
+    fanPos[k * 6] = tmpV.x; fanPos[k * 6 + 1] = tmpV.y; fanPos[k * 6 + 2] = tmpV.z;
+    const d = hit ? hit.distance : 3.5;
+    fanPos[k * 6 + 3] = tmpV.x + Math.sin(a) * d; fanPos[k * 6 + 4] = tmpV.y; fanPos[k * 6 + 5] = tmpV.z + Math.cos(a) * d;
+  }
+  for (let k = steps; k < 40; k++) for (let q = 0; q < 6; q++) fanPos[k * 6 + q] = 0;
+  scanGeo.attributes.position.needsUpdate = true; fanGeo.attributes.position.needsUpdate = true;
+  fanGeo.setDrawRange(0, steps * 2);
+}
+const nearest = () => { let m = 99; for (let i = 0; i < 360; i++) if (scanDist[i] < m) m = scanDist[i]; return m; };
+
+// ---------- planted seeds, markers and sprouts ----------
+const MAXS = 900;
+const seedMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0035, 10, 8), MAT.seed, MAXS); seedMesh.count = 0; seedMesh.castShadow = true; scene.add(seedMesh);
+const markMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.002, 16), new THREE.MeshBasicMaterial({color:0xFFFFFF, toneMapped:false}), MAXS * 2); markMesh.setColorAt(0, new THREE.Color(1, 1, 1)); markMesh.count = 0; markMesh.visible = false; scene.add(markMesh);
+const zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
+const dummy = new THREE.Object3D();
+
+// ---------- prescription zones on the bed ----------
+const RXW = 64, RXH = 22, rx = new Float32Array(RXW * RXH);
+for (let j = 0; j < RXH; j++) for (let i = 0; i < RXW; i++){
+  const x = (i + .5) / RXW * BED.hx * 2 - BED.hx, z = (j + .5) / RXH * BED.hz * 2 - BED.hz;
+  const v = Math.sin(x * 2.2 + 0.7) * Math.cos(z * 2.6 - 0.4) + 0.55 * Math.sin(x * 4.1 - 1.2 + z * 1.5);
+  rx[j * RXW + i] = v > 0.55 ? 0.8 : v < -0.55 ? 1.25 : 1;
+}
+const rxAt = (x, z) => rx[clamp(Math.floor((z + BED.hz) / (BED.hz * 2) * RXH), 0, RXH - 1) * RXW + clamp(Math.floor((x + BED.hx) / (BED.hx * 2) * RXW), 0, RXW - 1)];
+const targetAt = (x, z) => P.sp / 100 * (P.vr ? rxAt(x, z) : 1);
+
+// ---------- simulation ----------
+let rowsZ = [], running = false, texDirty = false;
+const S = {}, C = {};
+let rowSeeds = [];
+function plan(){
+  const n = Math.floor(ROWS_W / (P.rs / 100) + 1e-6) + 1, rs = P.rs / 100;
+  rowsZ = []; for (let k = 0; k < n; k++) rowsZ.push(-(n - 1) * rs / 2 + k * rs);
+  $('plan-line').textContent = `${n} rows × ${(SEED_HALF * 2).toFixed(1)} m · about ${Math.round(n * SEED_HALF * 2 / (P.sp / 100))} seeds`;
+}
+const rowDir = r => r % 2 === 0 ? 1 : -1;
+function resetSim(){
+  plan();
+  Object.assign(S, {time:0, planted:0, counted:0, refills:0, done:false, grown:false});
+  Object.assign(C, {x:-ROW_END, z:rowsZ[0], yaw:Math.PI / 2, v:0, w:0, state:'idle', row:0, down:false, hopper:HOP_CAP, batt:100,
+    dist:0, gap:0, tacc:0, tint:0, rescue:null, timer:0, target:0, shiftZ:0, plateRate:0, along:0, coverIdx:0, lastO:null, lastP:null});
+  C.gap = targetAt(-SEED_HALF, rowsZ[0]); C.tint = C.gap / P.speed;
+  rowSeeds = rowsZ.map(() => []);
+  seedMesh.count = 0; markMesh.count = 0;
+  bx.drawImage(baseBed, 0, 0); bedTex.needsUpdate = true;
+  if (sprouts){ sprouts.forEach(m => { scene.remove(m); m.geometry.dispose(); }); sprouts = null; }
+  running = false;
+  $('report').hidden = true; $('grow-note').hidden = true;
+  syncSimUI(); updateStats(true); refreshOverlay(true);
+}
+const fwdX = () => Math.sin(C.yaw), fwdZ = () => Math.cos(C.yaw);
+const openerPos = () => ({x: C.x - fwdX() * OB, z: C.z - fwdZ() * OB});
+const pressPos = () => ({x: C.x - fwdX() * PB, z: C.z - fwdZ() * PB});
+const toCanvas = (x, z) => [(x + BED.hx) * PPM, (z + BED.hz) * PPM];
+
+function placeSeed(x, z){
+  if (S.planted >= MAXS || C.hopper <= 0) return;
+  const r = C.row, i = seedMesh.count;
+  dummy.position.set(x, BED.y - 0.0015, z); dummy.rotation.set(Math.random(), Math.random() * 6, 0); dummy.scale.set(1, 0.85, 1.25); dummy.updateMatrix();
+  seedMesh.setMatrixAt(i, dummy.matrix); seedMesh.count++; seedMesh.instanceMatrix.needsUpdate = true;
+  rowSeeds[r].push({x, z, i});
+  C.hopper--; S.planted++; S.counted++;
+  launchTubeSeed();
+}
+function dropEvent(a){
+  const dir = rowDir(C.row), x = a * dir, z = rowsZ[C.row] + gauss() * 0.0035;
+  const s = targetAt(x, z), rate = Math.max(C.v, 0.02) / s;
+  const pMiss = 0.012 + 0.22 * clamp((rate - 3) / 5, 0, 1);
+  const pDouble = 0.01 + 0.07 * clamp((C.v - 0.08) / 0.14, 0, 1) + 0.04 * clamp((rate - 4) / 4, 0, 1);
+  if (Math.random() < pMiss){ if (P.mon) C.rescue = a + 0.3 * s; return; }
+  placeSeed(x, z);
+  if (Math.random() < pDouble) placeSeed(x + dir * (0.003 + Math.random() * 0.008), rowsZ[C.row] + gauss() * 0.004);
+}
+function seeding(a0, a1, h){
+  if (!C.down || C.hopper <= 0 || a1 <= a0) return;
+  const z0 = Math.max(a0, -SEED_HALF), z1 = Math.min(a1, SEED_HALF); if (z1 <= z0) return;
+  if (C.rescue !== null && C.rescue <= z1){ const dir = rowDir(C.row); placeSeed(C.rescue * dir, rowsZ[C.row] + gauss() * 0.004); C.rescue = null; }
+  const sig = 0.05 + 0.12 * (Math.max(C.v, P.speed) / 0.22);
+  if (P.sync){
+    C.dist += z1 - z0;
+    while (C.dist >= C.gap){ C.dist -= C.gap; const a = z1 - C.dist; dropEvent(a); C.gap = targetAt(a * rowDir(C.row), rowsZ[C.row]) * Math.max(0.4, 1 + gauss() * sig); }
+  } else {
+    const hz = h * (z1 - z0) / (a1 - a0);
+    C.tacc += hz;
+    while (C.tacc >= C.tint){ C.tacc -= C.tint; const a = clamp(z1 - C.v * C.tacc, z0, z1); dropEvent(a); C.tint = targetAt(a * rowDir(C.row), rowsZ[C.row]) / P.speed * Math.max(0.4, 1 + gauss() * sig); }
+  }
+}
+function paintFurrow(){
+  const o = openerPos(), p = pressPos();
+  if (C.down && C.lastO){
+    bx.strokeStyle = 'rgba(26,17,10,.95)'; bx.lineWidth = 0.012 * PPM; bx.lineCap = 'round';
+    bx.beginPath(); bx.moveTo(...toCanvas(C.lastO.x, C.lastO.z)); bx.lineTo(...toCanvas(o.x, o.z)); bx.stroke();
+  }
+  if (C.down && C.lastP && Math.abs(p.x) < SEED_HALF + 0.03){
+    bx.strokeStyle = 'rgba(82,62,46,.97)'; bx.lineWidth = 0.02 * PPM;
+    bx.beginPath(); bx.moveTo(...toCanvas(C.lastP.x, C.lastP.z)); bx.lineTo(...toCanvas(p.x, p.z)); bx.stroke();
+    bx.fillStyle = 'rgba(30,20,12,.35)'; for (let k = 0; k < 4; k++){ const t = Math.random(); const [cx, cy] = toCanvas(C.lastP.x + (p.x - C.lastP.x) * t, C.lastP.z + (p.z - C.lastP.z) * t + (Math.random() - .5) * 0.014); bx.fillRect(cx, cy, 1.5, 1.5); }
+    // seeds the press wheel has passed are now under the soil
+    const dir = rowDir(C.row), pa = p.x * dir, list = rowSeeds[C.row];
+    while (C.coverIdx < list.length && list[C.coverIdx].x * dir <= pa){ seedMesh.setMatrixAt(list[C.coverIdx].i, zeroM); seedMesh.instanceMatrix.needsUpdate = true; C.coverIdx++; }
+  }
+  C.lastO = C.down ? o : null; C.lastP = C.down ? p : null;
+  texDirty = true;
+}
+function approach(v, t, a){ return v < t ? Math.min(t, v + a) : Math.max(t, v - a); }
+function turnStep(h, next){
+  let d = C.target - C.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+  const wt = Math.sign(d) * Math.min(WMAX, Math.sqrt(2 * WACC * Math.abs(d)));
+  C.w = approach(C.w, wt, WACC * h);
+  const step = C.w * h;
+  if (Math.abs(d) <= Math.abs(step) + 1e-4){ C.yaw = C.target; C.w = 0; next(); } else C.yaw += step;
+}
+function stepCar(h){
+  if (C.state === 'idle' || C.state === 'done') return;
+  C.batt = Math.max(0, C.batt - h * 100 / (2.5 * 3600) * (C.v > 0 || C.w ? 1.2 : 0.6));
+  const prevV = C.v;
+  switch (C.state){
+    case 'drive': {
+      const dir = rowDir(C.row), remain = (dir * ROW_END - C.x) * dir;
+      const soil = 1 + 0.2 * (Math.sin(C.x * 9.3 + C.row * 1.7) * 0.6 + Math.sin(C.x * 23.1 + C.z * 7) * 0.4);
+      C.v = approach(C.v, Math.min(P.speed * soil, Math.sqrt(2 * ACC * Math.max(0, remain))), ACC * h);
+      const step = Math.min(C.v * h, Math.max(0, remain));
+      const a0 = (C.x - dir * OB) * dir;
+      C.x += dir * step;
+      const a1 = (C.x - dir * OB) * dir;
+      const want = a1 >= -SEED_HALF - 0.01 && a1 <= SEED_HALF + 0.005 && C.hopper > 0;
+      if (want && !C.down){ C.down = true; C.lastO = null; C.lastP = null; }
+      if (!want && C.down && a1 > SEED_HALF + 0.05) C.down = false;
+      if (C.down) seeding(a0, a1, h);
+      paintFurrow();
+      if (C.hopper <= 0 && C.down){ C.down = false; C.state = 'refill'; C.timer = REFILL_T; C.v = 0; S.refills++; }
+      else if (remain - step <= 1e-5){
+        C.v = 0;
+        if (C.row >= rowsZ.length - 1){ C.down = false; C.state = 'done'; finish(); }
+        else { C.state = 'turn1'; C.target = 0; C.downAfter = false; }
+      }
+      break;
+    }
+    case 'refill':
+      C.timer -= h; C.hopper = Math.min(HOP_CAP, C.hopper + HOP_CAP / REFILL_T * h);
+      if (C.timer <= 0){ C.hopper = HOP_CAP; C.state = 'drive'; }
+      break;
+    case 'turn1':
+      C.down = false;
+      turnStep(h, () => { C.state = 'shift'; C.shiftZ = rowsZ[C.row + 1]; });
+      break;
+    case 'shift': {
+      const remain = C.shiftZ - C.z;
+      C.v = approach(C.v, Math.min(SHIFT_V, Math.sqrt(2 * ACC * Math.max(0, remain))), ACC * h);
+      const step = Math.min(C.v * h, remain); C.z += step;
+      if (remain - step <= 1e-5){ C.z = C.shiftZ; C.v = 0; C.row++; C.state = 'turn2'; C.target = rowDir(C.row) > 0 ? Math.PI / 2 : -Math.PI / 2; }
+      break;
+    }
+    case 'turn2':
+      turnStep(h, () => { C.state = 'drive'; C.dist = 0; C.tacc = 0; C.rescue = null; C.coverIdx = 0; C.gap = targetAt(rowDir(C.row) * -SEED_HALF, rowsZ[C.row]); C.tint = C.gap / P.speed; });
+      break;
+  }
+  C.acc = (C.v - prevV) / h;
+  C.plateRate = C.down ? (P.sync ? C.v : P.speed) / targetAt(C.x, C.z) : 0;
+}
+
+// ---------- spacing statistics ----------
+function spacingStats(){
+  let n = 0, miss = 0, mult = 0, good = 0, sum = 0, sum2 = 0;
+  rowSeeds.forEach((list, r) => {
+    const xs = list.map(s => s.x).sort((a, b) => a - b);
+    for (let k = 1; k < xs.length; k++){
+      const d = xs[k] - xs[k - 1], t = targetAt((xs[k] + xs[k - 1]) / 2, rowsZ[r]), q = d / t;
+      n++;
+      if (q < 0.5) mult++; else if (q > 1.5) miss++; else { good++; sum += q; sum2 += q * q; }
+    }
+  });
+  const mean = good ? sum / good : 0, sd = good ? Math.sqrt(Math.max(0, sum2 / good - mean * mean)) : 0;
+  return {n, miss: n ? miss / n : 0, mult: n ? mult / n : 0, qf: n ? good / n : 0, cv: mean ? sd / mean : 0};
+}
+
+// ---------- overlays ----------
+let overlayMode = 'none', lastOverlay = 0;
+function refreshOverlay(force){
+  const sim = mode === 'sim';
+  overlay.visible = sim && overlayMode === 'rx';
+  markMesh.visible = sim && overlayMode === 'sp';
+  $('lg-rx').hidden = !overlay.visible; $('lg-sp').hidden = !markMesh.visible;
+  const now = performance.now();
+  if (!force && now - lastOverlay < 300) return;
+  lastOverlay = now;
+  if (overlay.visible){
+    const img = ox.createImageData(RXW, RXH), a = img.data;
+    for (let k = 0; k < RXW * RXH; k++){
+      const c = rx[k] < 0.9 ? [70, 150, 90, 150] : rx[k] > 1.1 ? [214, 92, 52, 150] : [231, 195, 80, 90];
+      a[k * 4] = c[0]; a[k * 4 + 1] = c[1]; a[k * 4 + 2] = c[2]; a[k * 4 + 3] = P.vr ? c[3] : 40;
+    }
+    ox.putImageData(img, 0, 0); ovTex.needsUpdate = true;
+  }
+  if (markMesh.visible){
+    let m = 0; const col = new THREE.Color();
+    rowSeeds.forEach((list, r) => {
+      const xs = list.map(s => s.x).sort((a, b) => a - b);
+      xs.forEach((x, k) => {
+        let cls = 'g';
+        const tPrev = k > 0 ? targetAt((x + xs[k - 1]) / 2, rowsZ[r]) : 1, dPrev = k > 0 ? x - xs[k - 1] : 1;
+        const tNext = k < xs.length - 1 ? targetAt((x + xs[k + 1]) / 2, rowsZ[r]) : 1, dNext = k < xs.length - 1 ? xs[k + 1] - x : 1;
+        if (dPrev / tPrev < 0.5 || dNext / tNext < 0.5) cls = 'd';
+        dummy.position.set(x, BED.y + 0.004, rowsZ[r]); dummy.rotation.set(0, 0, 0); dummy.scale.set(0.55, 1, 0.55); dummy.updateMatrix();
+        markMesh.setMatrixAt(m, dummy.matrix); markMesh.setColorAt(m, col.setHex(cls === 'd' ? 0x3C6ED2 : 0x4FA04A).convertSRGBToLinear()); m++;
+        if (k > 0 && dPrev / tPrev > 1.5){
+          dummy.position.set(x - dPrev / 2, BED.y + 0.004, rowsZ[r]); dummy.scale.set(1.1, 1, 1.1); dummy.updateMatrix();
+          markMesh.setMatrixAt(m, dummy.matrix); markMesh.setColorAt(m, col.setHex(0xCD3C2D).convertSRGBToLinear()); m++;
+        }
+      });
+    });
+    markMesh.count = m; markMesh.instanceMatrix.needsUpdate = true; if (markMesh.instanceColor) markMesh.instanceColor.needsUpdate = true;
+  }
+}
+
+// ---------- growth ----------
+let sprouts = null, growT = 0;
+const leafTex = canvasTex(64, 64, (x) => {
+  x.fillStyle = '#5E9B3A';
+  [[-1, '#6BA844'], [1, '#5A9436']].forEach(([s, c]) => { x.fillStyle = c; x.beginPath(); x.ellipse(32 + s * 15, 32, 15, 10, s * 0.2, 0, 7); x.fill(); x.strokeStyle = 'rgba(30,60,20,.6)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(32, 32); x.lineTo(32 + s * 28, 32); x.stroke(); });
+});
+function grow(){
+  if (S.grown || !S.planted) return;
+  S.grown = true; $('grow').disabled = true; $('grow-note').hidden = false;
+  const all = []; rowSeeds.forEach(l => l.forEach(s => all.push(s)));
+  const stemGeo = new THREE.CylinderGeometry(0.0016, 0.002, 0.05, 6); stemGeo.translate(0, 0.025, 0);
+  const leafGeo = new THREE.PlaneGeometry(0.06, 0.06); leafGeo.rotateX(-Math.PI / 2); leafGeo.translate(0, 0.05, 0);
+  const stems = new THREE.InstancedMesh(stemGeo, new THREE.MeshStandardMaterial({color:lin(0x7FA850), roughness:.7}), all.length);
+  const leaves = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({map:leafTex, alphaTest:0.5, side:THREE.DoubleSide, roughness:.6}), all.length);
+  all.forEach((s, i) => {
+    const sc = 0.75 + Math.random() * 0.5;
+    dummy.position.set(s.x, BED.y, s.z); dummy.rotation.set((Math.random() - .5) * 0.25, Math.random() * 6, (Math.random() - .5) * 0.25); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
+    stems.setMatrixAt(i, dummy.matrix); leaves.setMatrixAt(i, dummy.matrix);
+  });
+  stems.castShadow = leaves.castShadow = true;
+  sprouts = [stems, leaves]; sprouts.forEach(m => { m.scale.y = 0.01; scene.add(m); }); growT = 0;
+  for (let i = 0; i < seedMesh.count; i++) seedMesh.setMatrixAt(i, zeroM); seedMesh.instanceMatrix.needsUpdate = true;
+}
+
+// ---------- tube seeds (visual) ----------
+function launchTubeSeed(){ const s = car.tubeSeeds.find(q => q.t < 0); if (s){ s.t = 0; s.m.visible = true; } }
+function stepTubeSeeds(dt){
+  car.tubeSeeds.forEach(s => {
+    if (s.t < 0) return;
+    s.t += dt / 0.16;
+    if (s.t >= 1){ s.t = -1; s.m.visible = false; return; }
+    car.tubeCurve.getPoint(s.t * s.t, tmpV3); s.m.position.copy(tmpV3);
+  });
+}
+
+// ---------- rotor whine (on request) ----------
+let audio = null, soundOn = false;
+function makeAudio(){
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+  const ctx = new AC(), master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+  const osc = ctx.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = 220;
+  const of = ctx.createBiquadFilter(); of.type = 'bandpass'; of.frequency.value = 900; of.Q.value = 2;
+  const og = ctx.createGain(); og.gain.value = 0.12; osc.connect(of); of.connect(og); og.connect(master);
+  const len = ctx.sampleRate, buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * 0.3;
+  const noise = ctx.createBufferSource(); noise.buffer = buf; noise.loop = true;
+  const nf = ctx.createBiquadFilter(); nf.type = 'lowpass'; nf.frequency.value = 500; const ng = ctx.createGain(); ng.gain.value = 0.25;
+  noise.connect(nf); nf.connect(ng); ng.connect(master);
+  osc.start(); noise.start();
+  return {ctx, master, osc};
+}
+$('snd').onclick = () => {
+  try {
+    if (!audio) audio = makeAudio();
+    if (!audio){ $('snd').textContent = 'No sound'; $('snd').disabled = true; return; }
+    soundOn = !soundOn;
+    if (soundOn) audio.ctx.resume(); else audio.master.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
+    $('snd').textContent = soundOn ? 'Sound on' : 'Sound off';
+    $('snd').classList.toggle('on', soundOn); $('snd').setAttribute('aria-pressed', soundOn);
+  } catch (e){ $('snd').textContent = 'No sound'; $('snd').disabled = true; }
+};
+$('lidar').onclick = () => { lidarOn = !lidarOn; $('lidar').classList.toggle('on', lidarOn); $('lidar').setAttribute('aria-pressed', lidarOn); scanPts.visible = fan.visible = lidarOn; };
+
+// ---------- UI ----------
+let mode = 'model', camMode = 'orbit';
+const fmtTime = s => { s = Math.floor(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const pct = v => (v * 100).toFixed(1) + '%';
+function carStatus(){
+  const n = rowsZ.length;
+  switch (C.state){
+    case 'idle': return ['', 'Ready at the bed'];
+    case 'drive': return C.down ? ['seed', `Planting row ${C.row + 1} of ${n}`] : ['move', `Driving row ${C.row + 1} of ${n}`];
+    case 'turn1': case 'turn2': return ['move', 'Turning in place · opener up'];
+    case 'shift': return ['move', 'Moving to the next row'];
+    case 'refill': return ['pad', `Hopper empty · refilling ${Math.max(0, C.timer).toFixed(0)} s`];
+    case 'done': return ['done', 'Bed planted'];
+  }
+  return ['', ''];
+}
+function syncSimUI(){
+  const idle = C.state === 'idle';
+  $('rs').disabled = !idle;
+  $('play').textContent = S.done ? 'Done' : running ? 'Pause' : (idle ? 'Start' : 'Resume');
+  $('play').disabled = S.done;
+  $('grow').disabled = S.grown || !S.planted;
+}
+let lastStat = 0;
+function updateStats(force){
+  const now = performance.now();
+  if (!force && now - lastStat < 200) return;
+  lastStat = now;
+  const [s, txt] = carStatus();
+  $('h-dot').dataset.s = s; $('h-status').textContent = txt;
+  $('h-spd').textContent = Math.abs(C.v).toFixed(2) + ' m/s';
+  $('h-bat').textContent = C.batt.toFixed(1) + '%';
+  const hop = $('h-hop'); hop.textContent = Math.round(C.hopper) + ' seeds'; hop.classList.toggle('warn', C.hopper < 30);
+  $('h-rpm').textContent = Math.round(C.plateRate / HOLES * 60) + ' rpm';
+  $('h-open').textContent = C.down ? 'Down' : 'Up';
+  const nd = nearest(); $('h-lid').textContent = nd < 50 ? nd.toFixed(2) + ' m' : 'clear';
+  const along = C.state === 'drive' ? clamp((openerPos().x * rowDir(C.row) + SEED_HALF), 0, SEED_HALF * 2) : 0;
+  $('h-foot').textContent = `Row ${Math.min(C.row + 1, rowsZ.length)} of ${rowsZ.length} · ${along.toFixed(2)} m · ${S.counted} seeds counted`;
+  const st = spacingStats();
+  $('st-seeds').textContent = S.planted;
+  $('st-rows').textContent = `${S.done ? rowsZ.length : C.row} / ${rowsZ.length}`;
+  $('st-miss').textContent = st.n ? pct(st.miss) : '–';
+  $('st-mult').textContent = st.n ? pct(st.mult) : '–';
+  $('st-qf').textContent = st.n ? pct(st.qf) : '–';
+  $('st-cv').textContent = st.n ? (st.cv * 100).toFixed(1) + '%' : '–';
+  $('st-time').textContent = fmtTime(S.time);
+  const areaDone = (S.done ? rowsZ.length : C.row) * (P.rs / 100) * SEED_HALF * 2;
+  $('st-rate').textContent = S.time > 20 && areaDone > 0 ? (areaDone / (S.time / 3600)).toFixed(0) + ' m²/h' : '–';
+  if (!S.grown) $('grow').disabled = !S.planted;
+}
+function finish(){
+  running = false; S.done = true;
+  const st = spacingStats(), area = rowsZ.length * (P.rs / 100) * SEED_HALF * 2, rate = area / (S.time / 3600);
+  const gh = 420, hrs = gh / rate;
+  const rows = [
+    ['Mission time', fmtTime(S.time)],
+    ['Area planted', area.toFixed(2) + ' m²'],
+    ['Seeds planted', `${S.planted} (counted ${S.counted})`],
+    ['Good spacing', pct(st.qf)],
+    ['Missed / doubles', `${pct(st.miss)} / ${pct(st.mult)}`],
+    ['Spacing CV', (st.cv * 100).toFixed(1) + '%'],
+    ['Work rate', rate.toFixed(0) + ' m²/h'],
+    ['One 100 × 7 m greenhouse', `≈ ${hrs.toFixed(1)} h, or ${Math.ceil(hrs / 8)} car${Math.ceil(hrs / 8) > 1 ? 's' : ''} in one 8-hour day`],
+    ['Battery used', (100 - C.batt).toFixed(1) + '%'],
+  ];
+  $('report-body').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  $('report').hidden = false;
+  syncSimUI(); updateStats(true); refreshOverlay(true);
+}
+
+const camGoal = {
+  model: {pos: new V3(0.42, 0.34, 0.5), tgt: new V3(0, BED.y + 0.1, -0.02)},
+  sim:   {pos: new V3(-2.5, 1.35, 2.2), tgt: new V3(-0.2, BED.y, 0)},
+};
+let camAnim = null;
+function animateCam(goal){ camAnim = {t:0, p0:camera.position.clone(), t0:controls.target.clone(), p1:goal.pos.clone(), t1:goal.tgt.clone()}; }
+function setMode(m){
+  mode = m;
+  $('tab-model').classList.toggle('on', m === 'model'); $('tab-model').setAttribute('aria-selected', m === 'model');
+  $('tab-sim').classList.toggle('on', m === 'sim'); $('tab-sim').setAttribute('aria-selected', m === 'sim');
+  $('panel-model').hidden = m !== 'model'; $('panel-sim').hidden = m !== 'sim';
+  $('hud').hidden = m !== 'sim'; $('bar-cam').hidden = m !== 'sim'; $('ov').hidden = m !== 'sim';
+  $('hint').hidden = m !== 'model';
+  if (m === 'model'){ running = false; syncSimUI(); setCam('orbit', true); }
+  else if ($('opt-stock').checked){ $('opt-stock').checked = false; setStock(false); }
+  if (!(m === 'sim' && camMode !== 'orbit')) animateCam(camGoal[m]);
+  seedMesh.visible = m === 'sim'; if (sprouts) sprouts.forEach(s => s.visible = m === 'sim');
+  refreshOverlay(true); updateStats(true);
+}
+function setCam(c, silent){
+  camMode = c;
+  if (c === 'film'){ filmT = 0; filmShot = 0; }
+  document.querySelectorAll('#cam button').forEach(b => b.classList.toggle('on', b.dataset.c === c));
+  controls.enabled = c === 'orbit';
+  camera.fov = c === 'top' ? 62 : 40; camera.updateProjectionMatrix();
+  if (c === 'orbit' && !silent && mode === 'sim') animateCam(camGoal.sim);
+}
+$('tab-model').onclick = () => setMode('model');
+$('tab-sim').onclick = () => setMode('sim');
+document.querySelectorAll('#cam button').forEach(b => b.onclick = () => setCam(b.dataset.c));
+document.querySelectorAll('#ov button').forEach(b => b.onclick = () => { overlayMode = b.dataset.o; document.querySelectorAll('#ov button').forEach(x => x.classList.toggle('on', x === b)); refreshOverlay(true); });
+document.querySelectorAll('#light button').forEach(b => b.onclick = () => { document.querySelectorAll('#light button').forEach(x => x.classList.toggle('on', x === b)); applyLight(b.dataset.l); });
+$('play').onclick = () => {
+  if (S.done) return;
+  if (C.state === 'idle'){ C.state = 'drive'; }
+  running = !running; syncSimUI(); updateStats(true);
+};
+$('reset').onclick = () => resetSim();
+document.querySelectorAll('#mult button').forEach(b => b.onclick = () => { document.querySelectorAll('#mult button').forEach(x => x.classList.toggle('on', x === b)); P.mult = +b.dataset.m; });
+const bindRange = (id, key, fmt, onChange) => {
+  const el = $(id), out = $('o-' + id);
+  const upd = init => { P[key] = +el.value; out.textContent = fmt(+el.value); if (onChange && init !== true) onChange(); };
+  el.addEventListener('input', upd); upd(true);
+};
+bindRange('speed', 'speed', v => v.toFixed(2) + ' m/s');
+bindRange('sp', 'sp', v => v + ' cm', () => { plan(); refreshOverlay(true); });
+bindRange('rs', 'rs', v => v + ' cm', () => { if (C.state === 'idle') resetSim(); });
+bindRange('fill', 'fill', v => v + ' seeds');
+const bindCheck = (id, key, after) => { const el = $(id); el.onchange = () => { P[key] = el.checked; if (after) after(); }; P[key] = el.checked; };
+bindCheck('opt-sync', 'sync'); bindCheck('opt-mon', 'mon'); bindCheck('opt-vr', 'vr', () => refreshOverlay(true)); bindCheck('opt-run', 'run');
+$('grow').onclick = grow;
+const optLabels = $('opt-labels'), optExplode = $('opt-explode'), optHi = $('opt-highlight');
+optHi.onchange = () => setHighlight(optHi.checked);
+$('opt-stock').onchange = e => setStock(e.target.checked);
+
+// ---------- loop ----------
+function resize(){ const w = vp.clientWidth, h = vp.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(vp); resize();
+
+applyLight('day');
+resetSim();
+setHighlight($('opt-highlight').checked);
+setStock(false);
+setMode('model');
+camAnim = null; camera.position.copy(camGoal.model.pos); controls.target.copy(camGoal.model.tgt);
+
+$('clean').onclick = () => { const on = !vp.classList.contains('clean'); vp.classList.toggle('clean', on); $('clean').textContent = on ? 'Show controls' : 'Clean view'; $('clean').setAttribute('aria-pressed', on); };
+let filmT = 0, filmShot = 0; const filmLook = new V3();
+function filmMove(dt, p, l){
+  const snap = filmT < dt * 1.5;
+  tmpV.set(p[0], p[1], p[2]); tmpV2.set(l[0], l[1], l[2]);
+  if (snap){ camera.position.copy(tmpV); filmLook.copy(tmpV2); }
+  else { camera.position.lerp(tmpV, 1 - Math.exp(-dt * 3)); filmLook.lerp(tmpV2, 1 - Math.exp(-dt * 4)); }
+  camera.lookAt(filmLook);
+}
+function filmCam(dt, g){
+  filmT += dt; if (filmT > 7){ filmT = 0; filmShot = (filmShot + 1) % 4; }
+  const u = filmT / 7, yaw = g.rotation.y, c = g.position, fx_ = Math.sin(yaw), fz_ = Math.cos(yaw), sx = Math.cos(yaw), sz = -Math.sin(yaw);
+  if (filmShot === 0){ const a = yaw + 2.4 + u * 1.1; filmMove(dt, [c.x + Math.sin(a) * 0.75, c.y + 0.3, c.z + Math.cos(a) * 0.75], [c.x, c.y + 0.1, c.z]); }
+  else if (filmShot === 1){ const k = 0.45 - 0.9 * u; filmMove(dt, [c.x + sx * 0.5 + fx_ * k, c.y + 0.06, c.z + sz * 0.5 + fz_ * k], [c.x + fx_ * 0.12, c.y + 0.08, c.z + fz_ * 0.12]); }
+  else if (filmShot === 2){ car.openerA.getWorldPosition(tmpV3); filmMove(dt, [c.x - fx_ * 0.42 + sx * 0.24, c.y + 0.13, c.z - fz_ * 0.42 + sz * 0.24], [tmpV3.x, tmpV3.y + 0.03, tmpV3.z]); }
+  else { filmMove(dt, [c.x - fx_ * 1.4 + sx * 0.3, c.y + 1.0 - u * 0.2, c.z - fz_ * 1.4 + sz * 0.3], [c.x + fx_ * 0.6, c.y, c.z + fz_ * 0.6]); }
+}
+// soil thrown up by the furrow opener
+const SPN = 400, spPos = new Float32Array(SPN * 3).fill(-50), spVel = new Float32Array(SPN * 3); let spNext = 0;
+const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+const soilPts = new THREE.Points(spGeo, new THREE.PointsMaterial({color: lin(0x3A2A1E), size: 0.0055})); soilPts.frustumCulled = false; scene.add(soilPts);
+function stepSoil(dt, emit){
+  if (emit){
+    car.openerA.getWorldPosition(tmpV3);
+    for (let k = 0; k < 3; k++){ const i = spNext; spNext = (spNext + 1) % SPN;
+      spPos[i * 3] = tmpV3.x + (Math.random() - .5) * 0.01; spPos[i * 3 + 1] = BED.y + 0.004; spPos[i * 3 + 2] = tmpV3.z + (Math.random() - .5) * 0.01;
+      spVel[i * 3] = (Math.random() - .5) * 0.3; spVel[i * 3 + 1] = 0.12 + Math.random() * 0.2; spVel[i * 3 + 2] = (Math.random() - .5) * 0.3; }
+  }
+  for (let i = 0; i < SPN; i++){
+    if (spPos[i * 3 + 1] < -1) continue;
+    spVel[i * 3 + 1] -= 9.8 * dt;
+    spPos[i * 3] += spVel[i * 3] * dt; spPos[i * 3 + 1] += spVel[i * 3 + 1] * dt; spPos[i * 3 + 2] += spVel[i * 3 + 2] * dt;
+    if (spPos[i * 3 + 1] < BED.y) spPos[i * 3 + 1] = -50;
+  }
+  spGeo.attributes.position.needsUpdate = true;
+}
+const clock = new THREE.Clock();
+let explode = 0, t = 0, modelSeedT = 0, plateAng = 0;
+const fwd = new V3(), look = new V3(), focus = new V3();
+function frame(){
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  t += dt;
+  if (mode === 'sim' && running){
+    let rem = dt * P.mult;
+    while (rem > 1e-6 && running){ const h = Math.min(0.02, rem); rem -= h; S.time += h; stepCar(h); if (C.state === 'done') break; }
+  }
+  if (texDirty){ bedTex.needsUpdate = true; texDirty = false; }
+
+  // place and animate the car
+  const R = car, g = R.root;
+  let v = 0, w = 0, down;
+  if (mode === 'model'){
+    g.position.lerp(tmpV.set(0, BED.y, 0), 0.15);
+    let dy = Math.PI / 2 - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * 0.1;
+    down = !optExplode.checked;
+    if (P.run && P.fill > 0 && !stockMode){ modelSeedT += dt; if (modelSeedT > 0.35){ modelSeedT = 0; launchTubeSeed(); } plateAng += dt * 2.1; }
+  } else {
+    const mv = running && (Math.abs(C.v) > 0.005 || Math.abs(C.w) > 0.05) ? 1 : 0;
+    g.position.set(C.x, BED.y + mv * (Math.sin(t * 53) * 0.0005 + Math.sin(t * 31) * 0.0004), C.z); g.rotation.y = C.yaw; g.rotation.z = mv * Math.sin(t * 17) * 0.006;
+    v = running ? C.v : 0; w = running ? C.w : 0; down = C.down;
+    g.rotation.x += ((running ? clamp(-C.acc * 0.02, -0.03, 0.03) : 0) - g.rotation.x) * Math.min(1, dt * 6);
+    plateAng += C.plateRate / HOLES * Math.PI * 2 * dt * (running ? Math.min(P.mult, 3) : 0);
+  }
+  setFill((mode === 'model' ? P.fill : C.hopper) / HOP_CAP);
+  R.seedPlate.rotation.x = -plateAng;
+  R.lidarTop.rotation.y += dt * 9;
+  const vm = v * (mode === 'sim' ? Math.min(P.mult, 3) : 1), wm = w * (mode === 'sim' ? Math.min(P.mult, 3) : 1);
+  R.wheels.forEach(wh => { const vw = vm + wh.side * -wm * TRACK / 2; wh.spin.rotation.x += vw / WR * dt; });
+  if (Math.abs(vm) > 0.005 || Math.abs(wm) > 0.05){ const ca = Math.abs(wm) > 0.05 && Math.abs(vm) < 0.01 ? Math.PI / 2 * Math.sign(wm) : 0; R.casters.forEach(c => { c.fork.rotation.y += (ca - c.fork.rotation.y) * Math.min(1, dt * 8); c.wheel.rotation.x += vm / 0.0105 * dt; }); }
+  R.unit.position.y += ((down ? 0 : 0.022) - R.unit.position.y) * Math.min(1, dt * 8);
+  R.press.children[0].rotation.x += (down ? vm / 0.016 * dt : 0);
+  stepTubeSeeds(dt * (mode === 'sim' ? Math.min(P.mult, 3) : 1));
+  stepSoil(dt, mode === 'sim' && running && C.down && Math.abs(C.v) > 0.01);
+
+  // exploded view
+  const exGoal = mode === 'model' && optExplode.checked ? 1 : 0;
+  explode += (exGoal - explode) * Math.min(1, dt * 5);
+  R.shell.position.y = explode * 0.17; R.mast.position.y = explode * 0.24; R.lidar.position.y = (stockMode ? PL[3] + 0.003 : 0.228) + explode * (stockMode ? 0.06 : 0.25);
+  R.hopper.position.y = 0.16 + explode * 0.32; R.hopper.position.z = -0.085 - explode * 0.05;
+  R.unit.position.z = -explode * 0.09;
+  R.plates.forEach(pl => pl.visible = stockMode || explode > 0.02);
+
+  // growth
+  if (sprouts && growT < 1){ growT = Math.min(1, growT + dt / (reduceMotion ? 0.01 : 2.4)); const k = Math.max(0.01, 1 - Math.pow(1 - growT, 3)); sprouts.forEach(m => m.scale.y = k); }
+
+  // LiDAR
+  if (lidarOn) scanStep(dt);
+
+  // sound
+  if (audio && soundOn){
+    const near = 1 / (1 + camera.position.distanceToSquared(g.position) / 0.6);
+    const active = mode === 'model' ? 0.15 : (Math.abs(v) + Math.abs(w) * 0.1) / 0.22;
+    audio.master.gain.setTargetAtTime(Math.min(0.4, (0.05 + active) * near * 0.6), audio.ctx.currentTime, 0.1);
+    audio.osc.frequency.setTargetAtTime(160 + 520 * clamp(active, 0, 1.2), audio.ctx.currentTime, 0.1);
+  }
+
+  // camera
+  if (camAnim){
+    camAnim.t = Math.min(1, camAnim.t + dt / (reduceMotion ? 0.01 : 1.1));
+    const e = camAnim.t < .5 ? 2 * camAnim.t * camAnim.t : 1 - Math.pow(-2 * camAnim.t + 2, 2) / 2;
+    camera.position.lerpVectors(camAnim.p0, camAnim.p1, e); controls.target.lerpVectors(camAnim.t0, camAnim.t1, e); camera.lookAt(controls.target);
+    if (camAnim.t >= 1) camAnim = null;
+  } else if (mode === 'sim' && camMode === 'film'){
+    filmCam(dt, g);
+  } else if (mode === 'sim' && camMode !== 'orbit'){
+    fwd.set(Math.sin(g.rotation.y), 0, Math.cos(g.rotation.y));
+    if (camMode === 'chase'){
+      tmpV.copy(g.position).addScaledVector(fwd, -0.62); tmpV.y += 0.34;
+      camera.position.lerp(tmpV, 1 - Math.exp(-dt * 4)); look.copy(g.position).addScaledVector(fwd, 0.25); look.y += 0.05; camera.lookAt(look);
+    } else if (camMode === 'seeder'){
+      tmpV.set(0.2, 0.07, -0.3).applyMatrix4(g.matrixWorld);
+      camera.position.lerp(tmpV, 1 - Math.exp(-dt * 6)); R.openerA.getWorldPosition(look); look.y += 0.02; camera.lookAt(look);
+    } else {
+      camera.position.lerp(tmpV2.set(0, 2.55, 0.02), 1 - Math.exp(-dt * 4)); camera.lookAt(0, BED.y, 0);
+    }
+  }
+  if (controls.enabled && !camAnim) controls.update();
+
+  if (mode === 'model') shadowFocus(g.position, 0.45);
+  else if (camMode === 'chase' || camMode === 'seeder' || camMode === 'film') shadowFocus(focus.copy(g.position), 0.9);
+  else if (camMode === 'top') shadowFocus(focus.set(0, 0, 0), 2.4);
+  else shadowFocus(focus.copy(controls.target), clamp(camera.position.distanceTo(controls.target) * 0.75, 0.5, 9));
+
+  renderer.render(scene, camera);
+  updateLabels(mode === 'model' && optLabels.checked && !camAnim);
+  if (mode === 'sim'){ updateStats(false); refreshOverlay(false); }
+}
+window.__sim = {camera, controls, scene, P, S, car, setMode, setCam, applyLight, setHighlight, resetSim, grow, finish,
+  start(){ $('play').click(); },
+  ff(secs){ let rem = secs; while (rem > 0 && C.state !== "done"){ const h = 0.02; rem -= h; S.time += h; stepCar(h); } texDirty = true; if (C.state === "done" && !S.done) finish(); updateStats(true); },
+  get C(){ return C; },
+  freeze(p, t){ camAnim = null; controls.enabled = false; camera.position.set(...p); camera.lookAt(...t); controls.target.set(...t); }};
+frame();
+})();
+</script>
+
+</body>
+</html>

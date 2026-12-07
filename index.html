@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seedra · Drone and robot seeding as a service for Uzbekistan’s farms</title>
+<meta name="description" content="Seedra sows your fields on time. Seeding drones for open fields and planting robots for greenhouses, run by our crew and paid per hectare. Launching in Tashkent region, June 2027.">
+<meta property="og:title" content="Seedra · Seed happens.">
+<meta property="og:description" content="Drone and robot seeding as a service for Uzbekistan’s farms.">
+<meta property="og:image" content="img/air_hero.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg transform='rotate(-18 50 50)'%3E%3Cg fill='%238CC63F' fill-rule='evenodd'%3E%3Cpath id='l' d='M50 40C37 33 33 15 50 2C67 15 63 33 50 40ZM50 16.5a8.5 8.5 0 1 0 .01 0Z'/%3E%3Cuse href='%23l' transform='rotate(90 50 50)'/%3E%3Cuse href='%23l' transform='rotate(180 50 50)'/%3E%3Cuse href='%23l' transform='rotate(270 50 50)'/%3E%3C/g%3E%3Cpath d='M50 25V75M25 50H75' stroke='%23121412' stroke-width='7' stroke-linecap='round'/%3E%3Crect x='40' y='40' width='20' height='20' rx='6' transform='rotate(45 50 50)' fill='%23121412'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700;800&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ink:#121412; --ink-2:#2B2F2B; --muted:#5E635C; --faint:#8B9088;
+  --paper:#F3F3EF; --white:#FFFFFF; --line:#DCDDD6; --line-dark:rgba(255,255,255,.12);
+  --night:#0E100E; --night-2:#171A17; --on-night:#E9ECE6; --on-night-muted:#9DA49A;
+  --lime:#8CC63F; --lime-ink:#3F6A0E; --lime-soft:#EEF5E3;
+  --f-display:'Red Hat Display',system-ui,sans-serif;
+  --f-body:'Red Hat Text',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-mono:'Red Hat Mono',ui-monospace,Menlo,monospace;
+  --pad:max(20px,4vw);
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.6 var(--f-body);overflow-x:clip;-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%}
+a{color:inherit}
+p{margin:0}
+h1,h2,h3,h4{margin:0;font-family:var(--f-display);text-wrap:balance}
+h2{font-size:clamp(32px,4.2vw,54px);font-weight:700;line-height:1.04;letter-spacing:-.028em}
+h3{font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.01em}
+:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.wrap{max-width:1280px;margin:0 auto;padding-inline:var(--pad)}
+section{padding-block:clamp(72px,10vw,136px)}
+.label{display:flex;align-items:center;gap:10px;font:500 13px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:22px}
+.label::before{content:"";width:8px;height:8px;background:var(--lime);flex:none}
+.lead{font-size:clamp(18px,1.6vw,21px);line-height:1.55;color:var(--ink-2);max-width:60ch}
+.muted{color:var(--muted)}
+.note{font-size:13.5px;color:var(--muted);line-height:1.5}
+sup{font:500 .62em var(--f-mono);color:var(--muted);margin-left:1px}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:4px;font:600 15.5px var(--f-body);text-decoration:none;border:1px solid transparent;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.btn svg{width:16px;height:16px;flex:none}
+.btn.lime{background:var(--lime);color:#0E1406}
+.btn.lime:hover{background:#9DD24F}
+.btn.dark{background:var(--ink);color:#fff}
+.btn.dark:hover{background:#2A2E2A}
+.btn.line{border-color:rgba(255,255,255,.45);color:#fff}
+.btn.line:hover{border-color:#fff;background:rgba(255,255,255,.06)}
+.btn.line-dark{border-color:var(--ink);color:var(--ink)}
+.btn.line-dark:hover{background:var(--ink);color:#fff}
+.textlink{font-weight:600;text-decoration:none;border-bottom:1.5px solid var(--lime);padding-bottom:1px}
+.textlink:hover{border-bottom-color:var(--ink)}
+
+/* nav */
+.nav{position:fixed;inset:0 0 auto;z-index:50;color:#fff;transition:background .25s,box-shadow .25s}
+.nav.solid{background:rgba(14,16,14,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 1px 0 rgba(255,255,255,.06)}
+.nav .in{max-width:1280px;margin:0 auto;padding:0 var(--pad);height:72px;display:flex;align-items:center;gap:32px}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;font:800 21px/1 var(--f-display);letter-spacing:.09em;color:inherit}
+.brand svg{width:34px;height:34px;flex:none}
+.nav nav{display:flex;gap:2px;margin-left:auto}
+.nav nav a{color:rgba(255,255,255,.78);text-decoration:none;font:500 15px var(--f-body);padding:10px 12px}
+.nav nav a:hover{color:#fff}
+.nav .btn{min-height:42px;padding:0 18px;font-size:14.5px}
+.burger{display:none;margin-left:auto;background:none;border:0;color:#fff;width:44px;height:44px;cursor:pointer}
+@media (max-width:980px){
+  .nav nav{position:fixed;inset:72px 0 auto;flex-direction:column;background:var(--night);padding:8px var(--pad) 20px;gap:0;display:none;border-top:1px solid var(--line-dark)}
+  .nav.open nav{display:flex}
+  .nav nav a{padding:14px 0;border-bottom:1px solid var(--line-dark);font-size:17px}
+  .nav .btn{display:none}
+  .burger{display:grid;place-items:center}
+  .nav.open{background:var(--night)}
+}
+
+/* hero */
+.hero{position:relative;min-height:min(100svh,940px);display:flex;align-items:flex-end;color:#fff;background:#3b4236;padding:0}
+.hero img{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:62% 50%}
+.hero::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(10,12,10,.86) 0%,rgba(10,12,10,.68) 34%,rgba(10,12,10,.18) 62%,rgba(10,12,10,0) 78%),linear-gradient(0deg,rgba(10,12,10,.72) 0%,rgba(10,12,10,0) 42%),linear-gradient(180deg,rgba(10,12,10,.5) 0%,rgba(10,12,10,0) 20%)}
+.hero .wrap{position:relative;z-index:2;width:100%;padding-bottom:clamp(48px,7vw,96px);padding-top:140px}
+.hero .eyebrow{font:500 13.5px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.78);display:flex;gap:10px;align-items:center;margin-bottom:22px}
+.hero .eyebrow i{width:8px;height:8px;background:var(--lime)}
+.hero h1{font-size:clamp(44px,6.6vw,96px);font-weight:800;line-height:.98;letter-spacing:-.035em;max-width:13ch}
+.hero p{margin-top:26px;font-size:clamp(18px,1.7vw,22px);line-height:1.5;color:rgba(255,255,255,.86);max-width:44ch}
+.hero .row{display:flex;flex-wrap:wrap;gap:12px;margin-top:36px}
+.hero .cap{position:absolute;z-index:2;right:var(--pad);bottom:24px;font:400 12.5px var(--f-mono);color:rgba(255,255,255,.62);text-align:right}
+@media (max-width:760px){.hero::before{background:linear-gradient(0deg,rgba(10,12,10,.9) 30%,rgba(10,12,10,.2) 62%,rgba(10,12,10,.35))}.hero .cap,.hero .eyebrow{display:none}.hero img{object-position:58% 50%}.hero h1{font-size:42px}.hero p{font-size:17px;margin-top:18px}.hero .row{margin-top:26px}.hero .btn{min-height:46px;padding:0 16px;font-size:15px}}
+
+/* figures */
+.figures{background:var(--night);color:var(--on-night);padding-block:0}
+.figures .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.fig{padding:34px 28px 32px 0;border-right:1px solid var(--line-dark);margin-right:28px}
+.fig:last-child{border-right:0;margin-right:0}
+.fig b{display:block;font:700 clamp(30px,3.2vw,44px)/1 var(--f-display);letter-spacing:-.02em;color:#fff;white-space:nowrap}
+.fig b small{font-size:.5em;font-weight:600;color:var(--on-night-muted);margin-left:4px;letter-spacing:0}
+.fig span{display:block;margin-top:12px;font-size:14.5px;line-height:1.45;color:var(--on-night-muted)}
+.figures .foot{border-top:1px solid var(--line-dark);padding:14px 0 18px;font:400 12.5px var(--f-mono);color:var(--on-night-muted)}
+@media (max-width:900px){.figures .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fig{border-right:0;margin-right:0;border-bottom:1px solid var(--line-dark)}}
+
+/* problem */
+.split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,6vw,96px);align-items:start}
+.facts{display:grid;gap:0;border-top:1px solid var(--ink)}
+.fact{display:grid;grid-template-columns:150px minmax(0,1fr);gap:24px;padding:26px 0;border-bottom:1px solid var(--line)}
+.fact b{font:700 34px/1 var(--f-display);letter-spacing:-.02em}
+.fact h3{font-size:19px;margin-bottom:6px}
+.fact p{color:var(--muted);font-size:16px}
+@media (max-width:900px){.split{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.fact{grid-template-columns:minmax(0,1fr);gap:10px}}
+
+/* products */
+.products{background:var(--white);border-block:1px solid var(--line)}
+.prod{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(28px,5vw,72px);align-items:center;margin-top:clamp(48px,6vw,80px)}
+.prod.flip{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.prod.flip .pic{order:2}
+.pic{position:relative;background:#DDE0D8;aspect-ratio:16/10;overflow:hidden}
+.pic img{width:100%;height:100%;object-fit:cover}
+.pic figcaption{position:absolute;left:14px;bottom:12px;font:400 12px var(--f-mono);color:#fff;background:rgba(10,12,10,.55);padding:4px 8px}
+figure{margin:0}
+.prod .kicker{font:500 13px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--lime-ink)}
+.prod h3{font-size:clamp(30px,3vw,40px);letter-spacing:-.025em;margin-top:10px}
+.prod .desc{margin-top:14px;color:var(--ink-2)}
+.spec{width:100%;border-collapse:collapse;margin-top:24px;font-size:15px}
+.spec th{text-align:left;font-weight:400;color:var(--muted);padding:11px 16px 11px 0;border-top:1px solid var(--line);vertical-align:top;width:46%}
+.spec td{padding:11px 0;border-top:1px solid var(--line);font:500 15px var(--f-mono);text-align:right}
+.spec tr:last-child th,.spec tr:last-child td{border-bottom:1px solid var(--line)}
+.prod .row{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;margin-top:26px}
+@media (max-width:900px){.prod,.prod.flip{grid-template-columns:minmax(0,1fr)}.prod.flip .pic{order:0}}
+
+/* service */
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:56px;border-top:1px solid var(--ink)}
+.step{padding:26px 26px 0 0}
+.step + .step{padding-left:26px;border-left:1px solid var(--line)}
+.step .n{font:500 13px var(--f-mono);color:var(--muted)}
+.step h3{margin:14px 0 10px;font-size:21px}
+.step p{font-size:15.5px;color:var(--muted)}
+@media (max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.step:nth-child(3){padding-left:0;border-left:0}.step{padding-bottom:28px}}
+@media (max-width:560px){.steps{grid-template-columns:minmax(0,1fr)}.step + .step{padding-left:0;border-left:0;border-top:1px solid var(--line)}}
+.report{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:0;margin-top:clamp(56px,7vw,88px);background:var(--white);border:1px solid var(--line)}
+.report .pic{aspect-ratio:auto;min-height:100%}
+.report .body{padding:clamp(24px,3vw,40px);display:grid;gap:16px;align-content:start}
+.report table{border-collapse:collapse;width:100%;font-size:14.5px}
+.report td{padding:9px 0;border-top:1px solid var(--line)}
+.report td:last-child{text-align:right;font:500 14.5px var(--f-mono)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:10px;height:10px;flex:none}
+@media (max-width:900px){.report{grid-template-columns:minmax(0,1fr)}.report .pic{aspect-ratio:16/10}}
+
+/* technology */
+.tech{background:var(--night);color:var(--on-night)}
+.tech .label{color:var(--on-night-muted)}
+.tech .lead{color:var(--on-night-muted)}
+.tech-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:56px;border-top:1px solid var(--line-dark)}
+.tcell{padding:30px 30px 34px 0;border-bottom:1px solid var(--line-dark)}
+.tcell:not(:nth-child(3n+1)){padding-left:30px;border-left:1px solid var(--line-dark)}
+.tcell .tag{font:500 12px var(--f-mono);color:var(--lime);letter-spacing:.05em;text-transform:uppercase}
+.tcell h3{color:#fff;margin:12px 0 10px;font-size:20px}
+.tcell p{color:var(--on-night-muted);font-size:15.5px}
+.formula{margin-top:56px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;border:1px solid var(--line-dark);padding:26px 30px}
+.formula code{font:500 clamp(15px,1.6vw,20px)/1.5 var(--f-mono);color:#fff}
+.formula code em{font-style:normal;color:var(--lime)}
+.formula p{font-size:14.5px;color:var(--on-night-muted);max-width:40ch}
+@media (max-width:900px){.tech-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tcell:not(:nth-child(3n+1)){padding-left:0;border-left:0}.tcell:nth-child(even){padding-left:24px;border-left:1px solid var(--line-dark)}.formula{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.tech-grid{grid-template-columns:minmax(0,1fr)}.tcell:nth-child(even){padding-left:0;border-left:0}}
+
+/* pricing */
+.price-table{width:100%;border-collapse:collapse;margin-top:48px}
+.price-table th{text-align:left;font:500 12.5px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0 0 14px;border-bottom:1px solid var(--ink)}
+.price-table td{padding:24px 24px 24px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.price-table td:first-child{font:700 20px var(--f-display);width:28%}
+.price-table td:nth-child(2){color:var(--muted);font-size:16px}
+.price-table td:last-child{text-align:right;padding-right:0;white-space:nowrap}
+.price-table .amt{font:700 30px/1 var(--f-display);letter-spacing:-.02em}
+.price-table .per{display:block;font:400 13.5px var(--f-mono);color:var(--muted);margin-top:6px}
+@media (max-width:760px){
+  .price-table thead{display:none}
+  .price-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;padding:22px 0;border-bottom:1px solid var(--line)}
+  .price-table td{padding:0;border:0;width:auto!important}
+  .price-table td:nth-child(2){grid-column:1/-1;grid-row:2}
+}
+.price-notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:32px}
+.price-notes div{font-size:14.5px;color:var(--muted);border-left:2px solid var(--lime);padding-left:14px}
+.price-notes b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+@media (max-width:900px){.price-notes{grid-template-columns:minmax(0,1fr)}}
+
+/* simulations */
+.sims{background:var(--white);border-block:1px solid var(--line)}
+.sim-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:48px}
+.sim-card{display:block;text-decoration:none;color:inherit;background:var(--paper);border:1px solid var(--line);transition:border-color .2s}
+.sim-card:hover{border-color:var(--ink)}
+.sim-card .pic{aspect-ratio:16/9}
+.sim-card .pic img{transition:transform .6s ease}
+.sim-card:hover .pic img{transform:scale(1.03)}
+.sim-card .body{padding:24px 26px 26px;display:grid;gap:8px}
+.sim-card .go{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;font-weight:600}
+.sim-card .go svg{width:20px;height:20px;transition:transform .2s}
+.sim-card:hover .go svg{transform:translateX(4px)}
+.sim-card ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:15px;color:var(--muted)}
+.sim-card li::before{content:"—";color:var(--faint);margin-right:8px}
+@media (max-width:860px){.sim-cards{grid-template-columns:minmax(0,1fr)}}
+
+/* roadmap */
+.road{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:56px;position:relative}
+.road::before{content:"";position:absolute;left:0;right:0;top:7px;height:1px;background:var(--line)}
+.ms{position:relative;padding:34px 22px 0 0}
+.ms::before{content:"";position:absolute;left:0;top:0;width:15px;height:15px;border:2px solid var(--ink);background:var(--paper);border-radius:50%}
+.ms.done::before{background:var(--lime);border-color:var(--lime)}
+.ms .when{font:500 13px var(--f-mono);color:var(--muted)}
+.ms h3{font-size:18px;margin:8px 0 6px}
+.ms p{font-size:14.5px;color:var(--muted)}
+@media (max-width:960px){.road{grid-template-columns:minmax(0,1fr);gap:0}.road::before{left:7px;right:auto;top:0;bottom:0;width:1px;height:auto}.ms{padding:0 0 30px 40px}}
+.vision{margin-top:56px;padding-top:28px;border-top:1px solid var(--ink);display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;align-items:baseline}
+.vision p{font:600 clamp(20px,2vw,26px)/1.3 var(--f-display);letter-spacing:-.01em;max-width:34ch}
+
+/* team */
+.team-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:48px;border-top:1px solid var(--ink)}
+.person{padding:22px 22px 26px 0;border-bottom:1px solid var(--line)}
+.person:not(:nth-child(4n+1)){padding-left:22px;border-left:1px solid var(--line)}
+.person .av{width:48px;height:48px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:700 17px var(--f-display);margin-bottom:16px}
+.person h3{font-size:19px}
+.person .role{font:500 13px var(--f-mono);color:var(--lime-ink);margin-top:4px}
+.person p{font-size:14.5px;color:var(--muted);margin-top:10px}
+.advisors{margin-top:28px;font-size:15.5px;color:var(--muted);max-width:80ch}
+.advisors b{color:var(--ink)}
+@media (max-width:960px){.team-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.person:not(:nth-child(4n+1)){padding-left:0;border-left:0}.person:nth-child(even){padding-left:22px;border-left:1px solid var(--line)}}
+@media (max-width:520px){.team-grid{grid-template-columns:minmax(0,1fr)}.person:nth-child(even){padding-left:0;border-left:0}}
+
+/* investors */
+.invest{background:var(--night);color:var(--on-night)}
+.invest .label{color:var(--on-night-muted)}
+.invest .lead{color:var(--on-night-muted)}
+.invest-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,6vw,96px);align-items:start}
+.ask{border:1px solid var(--line-dark);padding:30px}
+.ask .big{font:800 clamp(48px,5vw,68px)/1 var(--f-display);letter-spacing:-.03em;color:#fff}
+.ask .big small{display:block;font-size:.34em;font-weight:600;color:var(--on-night-muted);letter-spacing:0;margin-top:10px}
+.ask p{margin-top:12px;color:var(--on-night-muted);font-size:15.5px}
+.ask .row{margin-top:24px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line-dark)}
+.kpi{padding:22px 22px 22px 0;border-bottom:1px solid var(--line-dark)}
+.kpi:nth-child(even){padding-left:22px;border-left:1px solid var(--line-dark)}
+.kpi b{display:block;font:700 30px/1.1 var(--f-display);color:#fff;letter-spacing:-.02em}
+.kpi span{display:block;font-size:14px;color:var(--on-night-muted);margin-top:6px}
+.funding{margin-top:28px;font-size:14.5px;color:var(--on-night-muted)}
+.bar{display:flex;height:10px;margin:12px 0 10px;gap:2px}
+.bar i{display:block;height:100%}
+.bar-key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}
+.bar-key span{display:flex;align-items:center;gap:7px}
+.bar-key i{width:9px;height:9px;flex:none}
+@media (max-width:900px){.invest-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* contact */
+.contact-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,6vw,96px);align-items:start}
+.channels{margin-top:32px;display:grid;gap:0;border-top:1px solid var(--line)}
+.channels div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:16px;padding:14px 0;border-bottom:1px solid var(--line);font-size:15.5px}
+.channels dt,.channels .k{font:500 13px var(--f-mono);color:var(--muted);padding-top:2px}
+form{background:var(--white);border:1px solid var(--line);padding:clamp(22px,3vw,36px);display:grid;gap:18px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+label{display:grid;gap:7px;font:500 14px var(--f-body);color:var(--ink-2)}
+input,select,textarea{font:400 16px var(--f-body);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:3px;padding:12px 14px;min-height:48px;width:100%}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink);background:#fff}
+textarea{min-height:120px;resize:vertical}
+.form-foot{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
+#f-out{font-size:14px;color:var(--muted)}
+#f-out.ok{color:var(--lime-ink);font-weight:500}
+#f-out.err{color:#B3261E}
+@media (max-width:900px){.contact-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:520px){.two{grid-template-columns:minmax(0,1fr)}}
+
+/* footer */
+footer{background:var(--night);color:var(--on-night-muted);padding:72px 0 36px;font-size:14.5px}
+.foot-top{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:32px}
+footer .brand{color:#fff}
+.tagline{margin-top:18px;font:600 20px var(--f-display);color:#fff}
+.tagline span{display:block;font:400 14px var(--f-body);color:var(--on-night-muted);margin-top:6px}
+footer h4{font:500 12.5px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:#fff;margin-bottom:14px}
+footer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+footer a{text-decoration:none}
+footer a:hover{color:#fff}
+.foot-bot{margin-top:56px;padding-top:22px;border-top:1px solid var(--line-dark);display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between;font-size:13px}
+@media (max-width:860px){.foot-top{grid-template-columns:repeat(2,minmax(0,1fr))}.foot-top > div:first-child{grid-column:1/-1}}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+.rv.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="mark" viewBox="0 0 100 100"><g transform="rotate(-18 50 50)"><g fill="#8CC63F" fill-rule="evenodd"><path id="lf" d="M50 40C37 33 33 15 50 2C67 15 63 33 50 40ZM50 16.5a8.5 8.5 0 1 0 .01 0Z"/><use href="#lf" transform="rotate(90 50 50)"/><use href="#lf" transform="rotate(180 50 50)"/><use href="#lf" transform="rotate(270 50 50)"/></g><g fill="currentColor"><path d="M50 25V75M25 50H75" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><rect x="40" y="40" width="20" height="20" rx="6" transform="rotate(45 50 50)"/><circle cx="50" cy="25" r="5.5"/><circle cx="75" cy="50" r="5.5"/><circle cx="50" cy="75" r="5.5"/><circle cx="25" cy="50" r="5.5"/></g></g></symbol>
+    <symbol id="arrow" viewBox="0 0 20 20"><path d="M3 10h13M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></symbol>
+  </defs>
+</svg>
+
+<header class="nav" id="nav">
+  <div class="in">
+    <a class="brand" href="#top" aria-label="Seedra home"><svg aria-hidden="true"><use href="#mark"/></svg>SEEDRA</a>
+    <nav aria-label="Main" id="menu">
+      <a href="#machines">Machines</a>
+      <a href="#service">Service</a>
+      <a href="#technology">Technology</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#simulations">Simulations</a>
+      <a href="#company">Company</a>
+    </nav>
+    <a class="btn lime" href="#contact">Book a field demo</a>
+    <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M2 6h18M2 11h18M2 16h18" stroke="currentColor" stroke-width="1.8"/></svg></button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero" aria-label="Introduction">
+    <img src="img/air_hero.jpg" alt="Seedra Air seeding drone sowing mung bean into wheat stubble, with a poplar windbreak behind" fetchpriority="high">
+    <div class="wrap">
+      <div class="eyebrow"><i></i>Precision seeding as a service · Uzbekistan</div>
+      <h1>Every field sown on time.</h1>
+      <p>Seedra brings seeding drones and planting robots to farms that are short of hands. You book the hectares. Our crew sows the field and sends you a planting report.</p>
+      <div class="row">
+        <a class="btn lime" href="#contact">Book a field demo <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a class="btn line" href="drone.html">Open the 3D simulation</a>
+      </div>
+    </div>
+    <p class="cap">Seedra Air sowing mung bean after wheat · simulation render</p>
+  </section>
+
+  <section class="figures" aria-label="Key figures">
+    <div class="wrap">
+      <div class="grid">
+        <div class="fig"><b>$15<small>/ha</small></b><span>Drone seeding with an operator. The farmer supplies the seed.</span></div>
+        <div class="fig"><b>2:44<small>min</small></b><span>Two Seedra Air drones seeding a 0.6 ha field<sup>1</sup></span></div>
+        <div class="fig"><b>97<small>%</small></b><span>Seeds placed at the correct spacing by Seedra Ground<sup>1</sup></span></div>
+        <div class="fig"><b>0<small>kg</small></b><span>Seed lost off the field with wind compensation and the border deflector<sup>1</sup></span></div>
+      </div>
+      <p class="foot">1 · Results from our 3D mission simulations. Not yet field-tested. Field calibration starts in spring 2027.</p>
+    </div>
+  </section>
+
+  <section id="problem" aria-labelledby="problem-h">
+    <div class="wrap split">
+      <div class="rv">
+        <p class="label">Why Seedra</p>
+        <h2 id="problem-h">The sowing window is short. The workforce has gone abroad.</h2>
+        <p class="lead" style="margin-top:24px">After the June wheat harvest, farmers in Uzbekistan have only a few weeks to get a second crop into the ground. Every week of delay cuts the second harvest. Fewer people are left in the villages to do the work, and the work itself is getting more exacting.</p>
+      </div>
+      <div class="facts rv">
+        <div class="fact"><b>1.4 m</b><div><h3>Uzbeks working abroad</h3><p>Remittances made up about 21% of household income in 2025. The government reports that labour shortages cost up to 30% of some harvests.</p></div></div>
+        <div class="fact"><b>305,400 ha</b><div><h3>of repeat and intermediate crops planned in one season</h3><p>223,700 ha of repeat fodder crops and 81,700 ha of autumn intermediate crops, sown in the weeks after harvest.</p></div></div>
+        <div class="fact"><b>~51%</b><div><h3>of irrigated land is salt-affected</h3><p>The right seed rate changes across a single field. Broadcasting by hand applies one rate, and wind carries seed into canals.</p></div></div>
+        <div class="fact"><b>2026</b><div><h3>Drone imports open, for companies only</h3><p>Imports were banned for years and only permitted legal entities may fly. A small farm cannot import a drone, obtain permits and train a pilot before the next sowing.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="products" id="machines" aria-labelledby="machines-h">
+    <div class="wrap">
+      <div class="rv">
+        <p class="label">The machines</p>
+        <h2 id="machines-h">One seeding system for open fields and greenhouses.</h2>
+        <p class="lead" style="margin-top:22px">We build low-cost seeding modules for proven drone and robot platforms, and run them with our own planning, metering and reporting software.</p>
+      </div>
+
+      <article class="prod rv">
+        <figure class="pic"><img src="img/air_product.jpg" alt="Seedra Air, a six-rotor spray drone with a seed hopper on top and a spinner disc underneath, hovering over wheat stubble" loading="lazy"><figcaption>Seedra Air · simulation render</figcaption></figure>
+        <div>
+          <p class="kicker">Open fields · repeat crops, fodder, pasture</p>
+          <h3>Seedra Air</h3>
+          <p class="desc">A standard six-rotor spray drone fitted with our seeding kit: a 25 kg hopper, a servo metering gate, a spinner disc and a border deflector. It keeps its spray tank, so the same machine earns from spraying in summer and from seeding after harvest.</p>
+          <table class="spec">
+            <tr><th>Seed hopper</th><td>25 kg</td></tr>
+            <tr><th>Seed rate</th><td>30–150 kg/ha</td></tr>
+            <tr><th>Lane spacing (RTK)</th><td>3–8 m at 3 m height</td></tr>
+            <tr><th>Work rate, two drones</th><td>≈ 13 ha/h<sup>1</sup></td></tr>
+            <tr><th>Seed lost off-field</th><td>0 kg<sup>1</sup></td></tr>
+          </table>
+          <div class="row"><a class="btn dark" href="drone.html">Fly the mission in 3D <svg aria-hidden="true"><use href="#arrow"/></svg></a><a class="textlink" href="#pricing">From $15 per hectare</a></div>
+        </div>
+      </article>
+
+      <article class="prod flip rv">
+        <figure class="pic"><img src="img/ground_product.jpg" alt="Seedra Ground, a small white planting robot with a LiDAR mast and seed hopper, on a greenhouse bed" loading="lazy"><figcaption>Seedra Ground · simulation render</figcaption></figure>
+        <div>
+          <p class="kicker">Greenhouses · raised beds</p>
+          <h3>Seedra Ground</h3>
+          <p class="desc">A planting robot built on the TurtleBot3 Burger platform. LiDAR keeps it on the bed, a wheel-synced seed plate drops one seed at a time, and an infrared counter checks every seed. If a hole comes up empty, it stops and drops a replacement.</p>
+          <table class="spec">
+            <tr><th>Seed hopper</th><td>300 seeds</td></tr>
+            <tr><th>Seed spacing</th><td>3–10 cm</td></tr>
+            <tr><th>Row spacing</th><td>20–35 cm</td></tr>
+            <tr><th>Drive speed</th><td>up to 0.22 m/s</td></tr>
+            <tr><th>Seeds at correct spacing</th><td>≈ 97%<sup>1</sup></td></tr>
+          </table>
+          <div class="row"><a class="btn dark" href="car.html">Plant a bed in 3D <svg aria-hidden="true"><use href="#arrow"/></svg></a><a class="textlink" href="#pricing">$150 per month</a></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section id="service" aria-labelledby="service-h">
+    <div class="wrap">
+      <div class="split" style="align-items:end">
+        <div class="rv">
+          <p class="label">How the service works</p>
+          <h2 id="service-h">You book the hectares. We do the rest.</h2>
+        </div>
+        <p class="lead rv">You don’t buy a drone, hold a permit or train a pilot. A two-drone crew arrives in a pickup with spare batteries and a generator, sows the field and leaves you with a report.</p>
+      </div>
+      <div class="steps rv">
+        <div class="step"><span class="n">01</span><h3>Book</h3><p>By phone, on Telegram, or through the government’s Agroportal system. A deposit holds your date in the sowing window.</p></div>
+        <div class="step"><span class="n">02</span><h3>Plan</h3><p>We map the field boundary once. The planner marks canals and power lines as no-drop zones, draws RTK lanes and loads your soil or salinity map.</p></div>
+        <div class="step"><span class="n">03</span><h3>Sow</h3><p>A certified operator flies at dawn or evening, within software wind limits and a 20 m safety clearance. The drones return on their own to refill.</p></div>
+        <div class="step"><span class="n">04</span><h3>Report</h3><p>You receive a planting report: hectares sown, seed used, rate by zone and a coverage map. It serves as proof of work for clusters, buyers and subsidy claims.</p></div>
+      </div>
+
+      <div class="report rv">
+        <figure class="pic"><img src="img/air_coverage.jpg" alt="Top-down coverage map of a seeded field: almost entirely green, with a few small blue and orange patches" loading="lazy"><figcaption>Coverage map, 0.6 ha, two drones · simulation</figcaption></figure>
+        <div class="body">
+          <h3>What a planting report shows</h3>
+          <p class="muted" style="font-size:15.5px">Every 1 m² cell of the field is checked against the target rate. This is the report from a simulated two-drone mission at 80 kg/ha in 2 m/s wind.</p>
+          <div class="legend"><span><i style="background:#4FA04A"></i>On target ±15%</span><span><i style="background:#E8A23A"></i>60–85%</span><span><i style="background:#3C6ED2"></i>Over 115%</span></div>
+          <table>
+            <tr><td>Field</td><td>0.60 ha</td></tr>
+            <tr><td>Mission time, 2 drones</td><td>2 min 44 s</td></tr>
+            <tr><td>Seed lost outside the field</td><td>0 kg</td></tr>
+            <tr><td>Seed rate, saline / good soil</td><td>+25% / −20%</td></tr>
+            <tr><td>Same field by hand</td><td>≈ 2 h for one worker</td></tr>
+          </table>
+          <a class="textlink" href="drone.html" style="justify-self:start">Run your own mission</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tech" id="technology" aria-labelledby="tech-h">
+    <div class="wrap">
+      <div class="split" style="align-items:end">
+        <div class="rv">
+          <p class="label">Technology</p>
+          <h2 id="tech-h">Built for the right place, the right rate and the right time.</h2>
+        </div>
+        <p class="lead rv">Spray drones with an add-on spreader already exist. What they lack is seeding intelligence for canal-lined, salt-affected fields. That is the part we build.</p>
+      </div>
+      <div class="tech-grid rv">
+        <div class="tcell"><span class="tag">Air</span><h3>Wind compensation</h3><p>Seed takes about 0.7 s to fall from 3 m. The drone reads wind speed and shifts its drop point upwind by the expected drift, so the seed still lands in its lane.</p></div>
+        <div class="tcell"><span class="tag">Air</span><h3>Border deflector</h3><p>On outer lanes a curved shield swings to the field edge and blocks sideways throw. Seed stays out of the canal and off the neighbour’s field.</p></div>
+        <div class="tcell"><span class="tag">Air</span><h3>Variable-rate seeding</h3><p>With a soil or salinity map, the gate opens wider over salty patches, where fewer seeds establish, and narrower over good soil.</p></div>
+        <div class="tcell"><span class="tag">Ground</span><h3>Wheel-synced seed meter</h3><p>The seed plate turns with wheel travel rather than time, so spacing holds when the wheels slip or slow down in soft soil.</p></div>
+        <div class="tcell"><span class="tag">Ground</span><h3>Missed-seed monitor</h3><p>An infrared beam counts every seed. When a hole comes up empty, the robot stops and drops a replacement before moving on.</p></div>
+        <div class="tcell"><span class="tag">Both</span><h3>Local calibration data</h3><p>Every job feeds back into our calibration for Uzbek seeds, soils and winds. The longer we operate, the more accurate each job becomes.</p></div>
+      </div>
+      <div class="formula rv">
+        <code>flow <em>(kg/min)</em> = rate <em>(kg/ha)</em> × lane <em>(m)</em> × speed <em>(m/s)</em> × 60 ÷ 10,000</code>
+        <p>How the metering gate is set. At 100 kg/ha, 5 m lanes and 5 m/s, the gate delivers 15 kg of seed per minute.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="pricing" aria-labelledby="pricing-h">
+    <div class="wrap">
+      <div class="split" style="align-items:end">
+        <div class="rv">
+          <p class="label">Pricing</p>
+          <h2 id="pricing-h">Pay per hectare. No machine to buy.</h2>
+        </div>
+        <p class="lead rv">Local drone seeding is estimated at $15–30 per hectare. We price at the bottom of that range, and charge in Uzbek som.</p>
+      </div>
+      <table class="price-table rv">
+        <thead><tr><th scope="col">Service</th><th scope="col">What you get</th><th scope="col" style="text-align:right">Price</th></tr></thead>
+        <tbody>
+          <tr><td>Air seeding</td><td>Your field seeded by our operator and drones. You supply the seed. Variable-rate seeding from your soil map adds $2/ha.</td><td><span class="amt">$15</span><span class="per">per hectare</span></td></tr>
+          <tr><td>Air spraying</td><td>Crop protection or foliar feeding with the same drones and crew.</td><td><span class="amt">$12</span><span class="per">per hectare</span></td></tr>
+          <tr><td>Ground rental</td><td>One Seedra Ground robot installed in your greenhouse, with setup, training and support.</td><td><span class="amt">$150</span><span class="per">per month</span></td></tr>
+          <tr><td>Seasonal package</td><td>Air seeding and spraying plus one robot for the season, booked in advance with a deposit.</td><td><span class="amt">−15%</span><span class="per">on the season</span></td></tr>
+        </tbody>
+      </table>
+      <div class="price-notes rv">
+        <div><b>Book through Agroportal</b>An August 2025 decree lets farmers order and pay for drone services through the state system.</div>
+        <div><b>Neighbours can book together</b>Small dehkan farms can group their plots into one job and share the price per hectare.</div>
+        <div><b>Planning estimates</b>Prices are our launch estimates for the 2027 season and will be confirmed after field trials.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sims" id="simulations" aria-labelledby="sims-h">
+    <div class="wrap">
+      <div class="split" style="align-items:end">
+        <div class="rv">
+          <p class="label">Interactive simulations</p>
+          <h2 id="sims-h">Try both machines before the field trials.</h2>
+        </div>
+        <p class="lead rv">Change the wind, speed, seed rate and spacing, and watch the coverage map and mission report update. The simulations run in your browser.</p>
+      </div>
+      <div class="sim-cards">
+        <a class="sim-card rv" href="drone.html">
+          <figure class="pic"><img src="img/air_mission.jpg" alt="Aerial view of two Seedra Air drones seeding a 0.6 ha wheat-stubble field framed by poplar windbreaks" loading="lazy"></figure>
+          <div class="body">
+            <h3>Seedra Air · seeding mission</h3>
+            <ul><li>One to three drones on a 0.6 ha field</li><li>Wind, speed, lane spacing and seed rate</li><li>Coverage map, refills and mission report</li></ul>
+            <span class="go">Open the Air simulation <svg aria-hidden="true"><use href="#arrow"/></svg></span>
+          </div>
+        </a>
+        <a class="sim-card rv" href="car.html">
+          <figure class="pic"><img src="img/ground_mission.jpg" alt="Seedra Ground driving along a greenhouse bed between rows of young greens" loading="lazy"></figure>
+          <div class="body">
+            <h3>Seedra Ground · planting mission</h3>
+            <ul><li>A full greenhouse bed, row by row</li><li>Seed spacing, row spacing and drive speed</li><li>LiDAR view, spacing quality and miss rate</li></ul>
+            <span class="go">Open the Ground simulation <svg aria-hidden="true"><use href="#arrow"/></svg></span>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section id="roadmap" aria-labelledby="road-h">
+    <div class="wrap">
+      <div class="rv">
+        <p class="label">Roadmap</p>
+        <h2 id="road-h">From simulation to the first field in Tashkent region.</h2>
+      </div>
+      <div class="road rv">
+        <div class="ms done"><span class="when">Dec 2026</span><h3>Simulations complete</h3><p>3D models and mission simulations of both machines. Brand and website.</p></div>
+        <div class="ms"><span class="when">Feb–Mar 2027</span><h3>Ground robot build</h3><p>Physical build on TurtleBot3 and a first greenhouse trial.</p></div>
+        <div class="ms"><span class="when">Mar 2027</span><h3>Air kit on a full-size drone</h3><p>Seeder kit moved from the scale model to a full-size drone, with bench tests.</p></div>
+        <div class="ms"><span class="when">Apr–May 2027</span><h3>Field calibration</h3><p>Drift and rate software calibrated with real seed, in real wind.</p></div>
+        <div class="ms"><span class="when">Jun–Jul 2027</span><h3>First field demonstration</h3><p>A demonstration on a partner farm in Tashkent region, in the repeat-crop window.</p></div>
+      </div>
+      <div class="vision rv"><p>By 2031, the leading precision-seeding service in Central Asia.</p><a class="textlink" href="#contact">Host a demonstration on your farm</a></div>
+    </div>
+  </section>
+
+  <section class="products" id="company" aria-labelledby="team-h">
+    <div class="wrap">
+      <div class="split" style="align-items:end">
+        <div class="rv">
+          <p class="label">Company</p>
+          <h2 id="team-h">Designed in Korea. Built for Uzbekistan.</h2>
+        </div>
+        <p class="lead rv">Engineering stays in Incheon, where we build the seeder kits and robot add-ons. An Uzbek company, led by our country manager, runs the field crews, bookings and maintenance.</p>
+      </div>
+      <div class="team-grid rv">
+        <div class="person"><div class="av">S</div><h3>Saidumar</h3><p class="role">CEO</p><p>Leads strategy, grants and the pitch. Coordinates the team.</p></div>
+        <div class="person"><div class="av">A</div><h3>Azamat</h3><p class="role">Country manager, Uzbekistan</p><p>Connections with the Ministry of Agriculture and farming networks. Uzbek and Russian.</p></div>
+        <div class="person"><div class="av">D</div><h3>Daesan</h3><p class="role">CTO</p><p>Robotics and embedded programming in Python and ROS. 3D simulation and CAD.</p></div>
+        <div class="person"><div class="av">A</div><h3>Akbarjon</h3><p class="role">COO · chief operator</p><p>Hardware assembly and testing, field logistics and safety.</p></div>
+        <div class="person"><div class="av">T</div><h3>Timothy</h3><p class="role">CFO</p><p>Financial modelling, budgeting and pricing.</p></div>
+        <div class="person"><div class="av">E</div><h3>Eldar</h3><p class="role">CMO · regional expansion</p><p>Started a firm under the mentorship of entrepreneur Akyl Chatkalbai Kyzy and runs a study-abroad firm. Russian, Kazakh, Korean, English.</p></div>
+        <div class="person"><div class="av">E</div><h3>Eaint Mhuu</h3><p class="role">Brand and creative lead</p><p>Visual identity, video and pitch design.</p></div>
+        <div class="person"><div class="av" style="background:var(--lime);color:#0E1406">+</div><h3>Advisory board</h3><p class="role">In formation</p><p>Covers certified drone operation and local agronomy.</p></div>
+      </div>
+      <p class="advisors rv"><b>Advisors we are recruiting:</b> a robotics professor at Inha University, an agronomist from Tashkent State Agrarian University and a DJI Academy-certified drone operator in Uzbekistan.</p>
+    </div>
+  </section>
+
+  <section class="invest" id="investors" aria-labelledby="inv-h">
+    <div class="wrap invest-grid">
+      <div class="rv">
+        <p class="label">For investors</p>
+        <h2 id="inv-h">Raising our first season.</h2>
+        <p class="lead" style="margin-top:22px">The seed round funds two drones with seeder kits, operator training and launch marketing for the 2027 season in Tashkent region.</p>
+        <div class="ask" style="margin-top:32px">
+          <div class="big">$25,000<small>for 10% equity</small></div>
+          <p>$250,000 post-money valuation.</p>
+          <div class="row"><a class="btn lime" href="#contact">Request the business plan <svg aria-hidden="true"><use href="#arrow"/></svg></a></div>
+        </div>
+      </div>
+      <div class="rv">
+        <div class="kpis">
+          <div class="kpi"><b>$71,000</b><span>Start-up capital needed</span></div>
+          <div class="kpi"><b>$61,500</b><span>Year-1 revenue target, 2027</span></div>
+          <div class="kpi"><b>≈ 2,100 ha</b><span>Break-even, about half the 4,000 ha planned</span></div>
+          <div class="kpi"><b>$20,150</b><span>Year-1 operating result before founder salaries</span></div>
+          <div class="kpi"><b>$72 m</b><span>Market size in Uzbekistan (TAM), one drone pass on 4.8 m ha</span></div>
+          <div class="kpi"><b>$6.1 m</b><span>Serviceable market: repeat crops and greenhouses</span></div>
+        </div>
+        <div class="funding">
+          Sources of the $71,000
+          <div class="bar" role="img" aria-label="Funding: Korea Pre-Startup Package 25,000; seed investment 25,000; Inha support 8,000; partner farms in kind 7,000; founders 6,000">
+            <i style="flex:25;background:#8CC63F"></i><i style="flex:25;background:#fff"></i><i style="flex:8;background:#6E7A68"></i><i style="flex:7;background:#4A5247"></i><i style="flex:6;background:#343A32"></i>
+          </div>
+          <div class="bar-key">
+            <span><i style="background:#8CC63F"></i>Korea Pre-Startup Package $25k</span>
+            <span><i style="background:#fff"></i>Seed investment $25k</span>
+            <span><i style="background:#6E7A68"></i>Inha support $8k</span>
+            <span><i style="background:#4A5247"></i>Partner farms in kind $7k</span>
+            <span><i style="background:#343A32"></i>Founders $6k</span>
+          </div>
+        </div>
+        <p class="note" style="color:var(--on-night-muted);margin-top:24px">All figures are team estimates from the Seedra business plan, December 2026.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="contact" aria-labelledby="contact-h">
+    <div class="wrap contact-grid">
+      <div class="rv">
+        <p class="label">Contact</p>
+        <h2 id="contact-h">Book a field demonstration.</h2>
+        <p class="lead" style="margin-top:22px">We are lining up partner farms and greenhouses in Tashkent region for summer 2027. Tell us about your fields and we will be in touch in Uzbek, Russian, Korean or English.</p>
+        <div class="channels">
+          <div><span class="k">Email</span><a href="mailto:seedra@mailing.org">seedra@mailing.org</a></div>
+          <div><span class="k">Launch</span><span>Tashkent region, from June 2027</span></div>
+          <div><span class="k">Office</span><span>100 Inha-ro, Michuhol-gu, Incheon 22212, Republic of Korea</span></div>
+        </div>
+      </div>
+      <form id="form" class="rv" novalidate>
+        <div class="two">
+          <label for="f-name">Name<input id="f-name" name="name" autocomplete="name" required></label>
+          <label for="f-mail">Email or phone<input id="f-mail" name="contact" autocomplete="email" required></label>
+        </div>
+        <div class="two">
+          <label for="f-type">I am a<select id="f-type" name="type"><option>Farmer</option><option>Greenhouse operator</option><option>Agricultural cluster</option><option>Investor</option><option>Partner or supplier</option><option>Other</option></select></label>
+          <label for="f-ha">Area, hectares<input id="f-ha" name="hectares" inputmode="decimal" placeholder="e.g. 60"></label>
+        </div>
+        <label for="f-region">Region<select id="f-region" name="region"><option>Tashkent region</option><option>Syrdarya</option><option>Jizzakh</option><option>Samarkand</option><option>Fergana valley</option><option>Other / outside Uzbekistan</option></select></label>
+        <label for="f-msg">Message<textarea id="f-msg" name="message" required placeholder="Crops, sowing dates, what you need"></textarea></label>
+        <div class="form-foot">
+          <button class="btn dark" type="submit">Send request <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <p id="f-out" role="status">Opens your email app with the request filled in.</p>
+        </div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-top">
+      <div>
+        <a class="brand" href="#top"><svg aria-hidden="true" style="color:#fff"><use href="#mark"/></svg>SEEDRA</a>
+        <p class="tagline">Seed happens.<span>O‘z vaqtida ekamiz · Сеем вовремя</span></p>
+      </div>
+      <div><h4>Machines</h4><ul><li><a href="#machines">Seedra Air</a></li><li><a href="#machines">Seedra Ground</a></li><li><a href="drone.html">Air simulation</a></li><li><a href="car.html">Ground simulation</a></li></ul></div>
+      <div><h4>Service</h4><ul><li><a href="#service">How it works</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#technology">Technology</a></li><li><a href="#contact">Book a demo</a></li></ul></div>
+      <div><h4>Company</h4><ul><li><a href="#company">Team</a></li><li><a href="#roadmap">Roadmap</a></li><li><a href="#investors">Investors</a></li><li><a href="mailto:seedra@mailing.org">seedra@mailing.org</a></li></ul></div>
+    </div>
+    <div class="foot-bot">
+      <span>© 2026 Seedra. Pre-launch company, Incheon and Tashkent.</span>
+      <span>Machine performance figures come from 3D simulations. Prices and forecasts are estimates.</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const nav = document.getElementById('nav'), burger = document.getElementById('burger');
+  const solid = () => nav.classList.toggle('solid', scrollY > 40 || nav.classList.contains('open'));
+  addEventListener('scroll', solid, {passive: true}); solid();
+  burger.addEventListener('click', () => { const o = nav.classList.toggle('open'); burger.setAttribute('aria-expanded', o); solid(); });
+  document.querySelectorAll('#menu a').forEach(a => a.addEventListener('click', () => { nav.classList.remove('open'); burger.setAttribute('aria-expanded', false); solid(); }));
+
+  const els = document.querySelectorAll('.rv');
+  if ('IntersectionObserver' in window){
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), {rootMargin: '0px 0px -8% 0px'});
+    els.forEach(el => io.observe(el));
+  } else els.forEach(el => el.classList.add('in'));
+
+  const form = document.getElementById('form'), out = document.getElementById('f-out');
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const name = form.name.value.trim(), contact = form.contact.value.trim(), msg = form.message.value.trim();
+    if (!name || !contact || !msg){ out.className = 'err'; out.textContent = 'Please add your name, a way to reach you and a short message.'; return; }
+    const body = `Name: ${name}\nContact: ${contact}\nI am a: ${form.type.value}\nRegion: ${form.region.value}\nArea: ${form.hectares.value || '–'} ha\n\n${msg}`;
+    location.href = 'mailto:seedra@mailing.org?subject=' + encodeURIComponent('Field demo request · ' + name) + '&body=' + encodeURIComponent(body);
+    out.className = 'ok'; out.textContent = 'Thanks, ' + name + '. Your email app should open with the request ready to send.';
+  });
+})();
+</script>
+</body>
+</html>
